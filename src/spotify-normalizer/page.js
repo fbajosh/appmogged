@@ -20,6 +20,17 @@ let result;
 let ready = false;
 let historySummary;
 let spotifyBusy = false;
+const footerButtons = [...document.querySelectorAll(".footer-actions button")];
+for (const button of footerButtons) {
+  button.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") !== "true";
+    for (const control of footerButtons) {
+      const expanded = control === button && open;
+      control.setAttribute("aria-expanded", String(expanded));
+      show(control.getAttribute("aria-controls"), expanded);
+    }
+  });
+}
 let unmountAnalytics;
 const openTrack = createTrackExplorer((trackId, cutoff) => {
   if (!ready || !worker || pending) throw new Error("Read your listening history to explore this track.");

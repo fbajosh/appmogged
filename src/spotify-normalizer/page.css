@@ -1,5 +1,13 @@
 @import "../theme/appmogged.css";
 
+@font-face {
+  font-family: "Ubuntu Sans";
+  src: url("/spotify-normalizer/fonts/ubuntu-sans-latin-600-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: optional;
+}
+
 :root {
   color-scheme: dark;
   --cds-background: var(--appmogged-background);
@@ -161,11 +169,11 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .data-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cds-spacing-05); padding-bottom: var(--cds-spacing-05); }
 .data-details dt { color: var(--cds-text-secondary); font-size: .8rem; }
 .data-details dd { margin: .25rem 0 0; font-variant-numeric: tabular-nums; }
-.page-footer { display: grid; grid-template-columns: 6em 1fr; margin-top: var(--cds-spacing-07); padding-bottom: var(--cds-spacing-07); color: var(--cds-text-secondary); font-size: .875rem; }
-.page-footer details { grid-area: 1 / 1 / 2 / -1; }
-.page-footer summary { width: fit-content; }
-.footer-github { grid-area: 1 / 2; justify-self: start; align-self: start; padding-top: calc(1px + var(--cds-spacing-04)); }
-.page-footer p { max-width: 44rem; margin-bottom: var(--cds-spacing-03); }
+.page-footer { margin-top: var(--cds-spacing-07); padding-bottom: var(--cds-spacing-07); border-top: 1px solid var(--cds-border-subtle-01); color: var(--cds-text-secondary); font-size: .875rem; }
+.footer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-spacing-03) var(--cds-spacing-05); padding-block: var(--cds-spacing-04); }
+.footer-actions button { padding: 0; border: 0; background: transparent; color: var(--cds-text-primary); cursor: pointer; }
+.footer-actions button[aria-expanded="true"], .footer-actions button:hover { color: var(--cds-link-primary); }
+.page-footer p { margin-bottom: var(--cds-spacing-03); }
 .callback-content { padding-block: var(--cds-spacing-09); }
 .callback-content p { margin-block: var(--cds-spacing-05); }
 
@@ -279,6 +287,12 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .analytics-box { stroke: var(--chart-color-2); }
 .analytics-box rect { fill: var(--cds-layer-02); }
 .analytics-box circle { fill: var(--chart-color-2); opacity: .5; }
+.analytics-interval-scroll { max-height: 28rem; overflow: auto; }
+.analytics-interval-axis { min-height: 0; }
+.analytics-interval-range { stroke: var(--chart-color-2); stroke-width: 4; }
+.analytics-interval-observed { stroke: var(--cds-text-secondary); stroke-width: 2; }
+.analytics-interval-estimate { fill: var(--chart-color-1); }
+.analytics-interval-row:hover rect { fill: var(--cds-layer-hover-01); }
 .rank-scatter-panel { margin-top: var(--cds-spacing-05); }
 .analytics-selectable { cursor: pointer; }
 .analytics-heat-scroll { overflow: auto; }
