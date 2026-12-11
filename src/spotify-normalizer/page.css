@@ -163,10 +163,11 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .fallback-chart { width: 100%; display: block; max-height: 22rem; }
 .chart-host--expanded .fallback-chart { max-height: none; }
 .chart-reference { stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.series-additional { --series-color: #d090a5; }
+.series-additional { --series-color: color-mix(in srgb, var(--chart-color-1) 20%, transparent); }
 .chart-legend .legend-reference::before { width: .8rem; height: 2px; vertical-align: middle; background: #fff; }
 .chart-footer > .chart-more { grid-column: 1 / -1; justify-self: start; padding-inline: 0; }
 .superlative { min-width: 0; overflow-wrap: anywhere; }
+.superlative--wide { grid-column: 1 / -1; }
 .superlative .metric-title { cursor: inherit; line-height: 1.35; }
 .superlative-value { margin-block: var(--cds-spacing-03); font-size: 1.2rem; line-height: 1.25; }
 .rushmore-list { margin: 0; padding: 0; list-style: none; font-size: .95rem; }

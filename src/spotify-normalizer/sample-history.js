@@ -41,6 +41,7 @@ export function buildSampleHistory() {
     events.push({
       ...metadata,
       ts: new Date(start + day * dayMs + minute * minuteMs).toISOString(),
+      skipped: skip,
       ms_played: skip ? 6000 + integer(22000) : 133000 + integer(119000),
     });
   }

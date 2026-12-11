@@ -428,7 +428,7 @@ export function renderReadout(result) {
       ["Average plays per day", number.format(activity.averagePlays), "Qualifying plays divided by the number of calendar days covered, including quiet days.",
         comparison(previous?.year, activity.averagePlays, previous?.averagePlays, "")],
       ["Busiest listening day", peakLabel(activity.busiestDay), "The day with the highest play count in the report year.", peakDate(activity.busiestDay)],
-      ["Busiest day of all time", peakLabel(activity.lifetimeBusiestDay), "The day with the highest play count across the imported history.", peakDate(activity.lifetimeBusiestDay)],
+      ["Busiest day of all time", peakLabel(activity.lifetimeBusiestDay), "The day with the highest play count across the imported history. Ties go to the day with more listening time.", peakDate(activity.lifetimeBusiestDay)],
     ];
     for (const [title, value, description, note] of cards) {
       metrics.append(metric(title, value, description, note, bindTooltip));
@@ -472,8 +472,8 @@ export function renderReadout(result) {
 function renderSuperlatives(awards) {
   const host = document.getElementById("superlative-metrics");
   host.replaceChildren();
-  const add = (title, value, note) => {
-    const card = markup("article", "metric superlative");
+  const add = (title, value, note, className = "") => {
+    const card = markup("article", `metric superlative ${className}`.trim());
     card.append(markup("h4", "metric-title", title));
     const name = markup("div", "superlative-value");
     name.append(value);
@@ -494,13 +494,16 @@ function renderSuperlatives(awards) {
     if (row) add(title, track(row), trackNote(row, `${row.weeks} active weeks this year. ${age}.`));
   }
   if (awards.comeback) add("Biggest comeback", track(awards.comeback), trackNote(awards.comeback, `${number.format(awards.comeback.daysAway)} days between plays`));
+  const skipped = awards.mostSkipped;
+  add("Most skipped song", skipped ? track(skipped) : "—",
+    skipped ? trackNote(skipped, `${number.format(skipped.skips)} recorded skips`) : "No skips recorded this year.");
   const { discoveries, established } = awards.rushmore;
   if (discoveries.length || established.length) {
     const list = markup("ul", "rushmore-list");
     for (const [rows, label] of [[discoveries, "New discoveries"], [established, "Longtime favorites"]]) {
       if (rows.length) list.append(markup("li", "", `${label}: ${rows.map((row) => row.artist).join(", ")}`));
     }
-    add("Artist Mount Rushmore", list, "Your most-played new artists and your lifetime favorites among this year’s top ten by listening time.");
+    add("Artist Mount Rushmore", list, "Your most-played new artists and your lifetime favorites among this year’s top ten by listening time.", "superlative--wide");
   }
 }
 
