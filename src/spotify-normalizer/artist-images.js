@@ -1,9 +1,7 @@
-const wikipedia = "https://en.wikipedia.org/w/api.php";
-const commons = "https://commons.wikimedia.org/w/api.php";
-const cachePrefix = "appmogged:artist-photo:v1:";
+import { COMMONS_API, createWikidataMusiciansClient } from "@artsnet/wikidata-musicians";
+
+const cachePrefix = "appmogged:artist-photo:v2:";
 const portraits = new Map();
-const artistQualifier = / \((?:[\p{L}-]+ )?(?:band|duo|group|musician|rapper|singer(?:-songwriter)?|composer|DJ)\)$/iu;
-const artistCategory = /\b(?:(?:music groups|musical (?:groups|duos|trios|acts))(?: (?:from|established in) .+)?|(?:bands|singers|rappers|musicians|songwriters|composers|DJs|choirs|orchestras)(?: from .+)?)$/iu;
 const photoName = /\.(?:jpe?g|png|webp)$/iu;
 const graphicName = /\b(?:logo|flag|album cover|wordmark|coat of arms)\b/iu;
 
@@ -31,69 +29,61 @@ function licenseURL(value) {
     ? url.href : undefined;
 }
 
-async function query(endpoint, parameters) {
-  const url = new URL(endpoint);
-  url.search = new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", ...parameters });
+async function fetchForBrowser(input, options) {
+  const url = new URL(input);
+  url.searchParams.set("origin", "*");
+  const isCommons = url.href.startsWith(`${COMMONS_API}?`);
+  if (isCommons) {
+    url.searchParams.set("iiurlwidth", "400");
+    url.searchParams.set("iiextmetadatafilter", "LicenseShortName|LicenseUrl|Artist|Attribution");
+  }
   const response = await fetch(url, {
-    credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout?.(8000),
-    headers: { "Api-User-Agent": "AppMoggedSpotifyNormalizer/1.0 (https://appmogged.com/spotify-normalizer/)" },
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal: options.signal,
+    headers: { "Api-User-Agent": options.headers["User-Agent"] },
   });
-  if (!response.ok) return [];
+  if (!isCommons || !response.ok) return response;
+
+  // The library reads the original URL and artist credit from the response.
+  // Use the requested thumbnail and the creator's preferred attribution when available.
   const data = await response.json();
-  return data.query?.pages ?? [];
+  for (const page of data.query?.pages ?? []) {
+    const info = page.imageinfo?.[0];
+    if (!info) continue;
+    info.url = info.thumburl;
+    const metadata = info.extmetadata;
+    if (!metadata) continue;
+    if (metadata.Attribution?.value?.trim()) metadata.Artist = metadata.Attribution;
+    if (metadata.LicenseShortName?.value === "Public domain" && !metadata.LicenseUrl?.value) {
+      metadata.LicenseUrl = { value: "https://creativecommons.org/publicdomain/mark/1.0/" };
+    }
+  }
+  return new Response(JSON.stringify(data), { status: response.status });
 }
 
-function artistPage(page, name) {
-  if (page.missing || page.ns !== 0 || !page.title || Object.hasOwn(page.pageprops ?? {}, "disambiguation")) return false;
-  if (normalizedName(page.title) !== name && normalizedName(page.title.replace(artistQualifier, "")) !== name) return false;
-  return page.categories?.some((category) => artistCategory.test(category.title));
-}
-
-function textFromMetadata(value) {
-  const template = document.createElement("template");
-  template.innerHTML = value ?? "";
-  return template.content.textContent.replace(/\s+/gu, " ").trim();
-}
+const client = createWikidataMusiciansClient({
+  userAgent: "AppMoggedSpotifyNormalizer/1.0 (https://appmogged.com/spotify-normalizer/)",
+  timeoutMs: 8000,
+  cacheTtlMs: 0,
+  fetcher: fetchForBrowser,
+});
 
 async function findPortrait(artist) {
+  const hits = await client.search(artist, { limit: 12 });
   const name = normalizedName(artist);
-  const imageParams = {
-    prop: "pageimages|pageprops|categories", piprop: "thumbnail|name", pithumbsize: "400",
-    pilicense: "free", redirects: "1", cllimit: "max", clshow: "!hidden", ppprop: "disambiguation",
-  };
-  const pages = await query(wikipedia, { ...imageParams, titles: artist });
-  let page = pages.find((candidate) => artistPage(candidate, name));
-  if (!page) {
-    // Only exact titles with common qualifiers are candidates. Multiple matches stay unresolved.
-    const titles = ["band", "musician", "singer", "rapper", "duo"].map((suffix) => `${artist} (${suffix})`).join("|");
-    const alternates = await query(wikipedia, { ...imageParams, titles, pilimit: "max" });
-    const matches = alternates.filter((candidate) => artistPage(candidate, name));
-    if (matches.length === 1) [page] = matches;
-  }
-  const file = page?.pageimage;
-  const thumbnail = commonsImage(page?.thumbnail?.source);
-  if (!thumbnail || !file || !photoName.test(file) || graphicName.test(file.replaceAll("_", " "))) return null;
-  const files = await query(commons, {
-    titles: `File:${file}`, prop: "imageinfo", iiprop: "url|mime|extmetadata",
-    iiextmetadatafilter: "Artist|Attribution|AttributionRequired|LicenseShortName|LicenseUrl",
-  });
-  const info = files[0]?.imageinfo?.[0];
-  const source = allowedURL(info?.descriptionurl, "commons.wikimedia.org");
-  const original = commonsImage(info?.url);
-  const thumbnailOriginal = thumbnail.pathname.replace("/commons/thumb/", "/commons/").replace(/\/[^/]+$/u, "");
-  if (!source || !original || (thumbnail.pathname !== original.pathname && thumbnailOriginal !== original.pathname)
-      || !/^image\/(?:jpeg|png|webp)$/u.test(info.mime)) return null;
-  const metadata = info.extmetadata ?? {};
-  const license = textFromMetadata(metadata.LicenseShortName?.value);
-  const terms = licenseURL(metadata.LicenseUrl?.value);
-  const credit = textFromMetadata(metadata.Attribution?.value) || textFromMetadata(metadata.Artist?.value);
-  const publicDomain = /^(?:Public domain|CC0(?: 1\.0)?)$/iu.test(license);
-  if ((!publicDomain && (!terms || !credit || !/^CC BY(?:-SA)? [1-4]\.\d$/u.test(license)))
-      || (metadata.AttributionRequired?.value === "true" && !credit)) return null;
-  for (const key of [...thumbnail.searchParams.keys()]) {
-    if (key.startsWith("utm_")) thumbnail.searchParams.delete(key);
-  }
-  return { thumbnail: thumbnail.href, source: source.href, license, terms, credit };
+  const matches = hits.filter((hit) => [hit.name, ...Object.values(hit.labels)].some((label) => normalizedName(label) === name));
+  if (matches.length !== 1 || !matches[0].image) return null;
+
+  const image = matches[0].image;
+  const thumbnail = commonsImage(image.url);
+  const source = allowedURL(image.filePageUrl, "commons.wikimedia.org");
+  const terms = licenseURL(image.licenseUrl);
+  if (!thumbnail || !source || !terms) return null;
+  const file = decodeURIComponent(source.pathname).replaceAll("_", " ");
+  if (!photoName.test(file) || graphicName.test(file)) return null;
+  if (!/^(?:Public domain|CC0(?: 1\.0)?|CC BY(?:-SA)? [1-4]\.\d)$/iu.test(image.licenseName)) return null;
+  return { thumbnail: thumbnail.href, source: source.href, license: image.licenseName, terms, credit: image.artistCredit };
 }
 
 export function artistPortrait(artist) {
