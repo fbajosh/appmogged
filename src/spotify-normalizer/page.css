@@ -170,6 +170,7 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .rankings { margin-top: var(--cds-spacing-05); padding: 0; }
 .rankings-header { padding: var(--cds-spacing-05); display: flex; flex-wrap: wrap; gap: var(--cds-spacing-05); align-items: center; justify-content: space-between; }
 .rankings-header p { font-size: .875rem; margin-top: .25rem; }
+#export-spotify:disabled { pointer-events: none; }
 .table-scroll { overflow: auto; max-height: 30rem; }
 .data-table { width: 100%; border-collapse: collapse; text-align: start; font-size: .875rem; font-variant-numeric: tabular-nums; }
 .data-table th, .data-table td { padding: .7rem var(--cds-spacing-05); border-bottom: 1px solid var(--cds-border-subtle-01); text-align: start; }
@@ -233,7 +234,7 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .flow-unranked { position: relative; z-index: 1; background: var(--cds-layer-02); border-top: 1px solid var(--cds-border-subtle-01); color: var(--cds-text-secondary); font-size: .75rem; line-height: 1.1; }
 .flow-middle { position: relative; min-width: 0; }
 .flow-lanes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.flow-link { fill: none; stroke: var(--flow-color); stroke-width: 2; vector-effect: non-scaling-stroke; opacity: .65; cursor: pointer; }
+.flow-link { fill: none; stroke: var(--flow-color); stroke-width: 2; vector-effect: non-scaling-stroke; shape-rendering: geometricPrecision; opacity: .65; cursor: pointer; }
 .flow-has-selection .flow-link:not(.flow-active) { opacity: .13; }
 .flow-has-selection .flow-track:not(.flow-active) { opacity: .45; }
 .flow-link.flow-active { opacity: 1; }
@@ -261,7 +262,11 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .flow-dialog :is(.flow-track, .flow-unranked, .flow-blank) { position: relative; height: auto; min-height: 0; padding: 0; }
 .flow-dialog .flow-track:nth-child(even),
 .flow-dialog .flow-track.flow-active { background: transparent; }
-.flow-dialog .flow-select:focus-visible { outline-width: 1px; outline-offset: -1px; }
+.flow-dialog :is(.flow-chart, .flow-select, .flow-lanes, .flow-link) {
+  outline: none;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+}
 .flow-dialog :is(.flow-track, .flow-unranked)::after { content: ""; position: absolute; inset-inline-end: 0; inset-block-start: 50%; width: .75rem; height: 1px; background: var(--cds-border-strong-01); }
 .flow-dialog .flow-list:last-child :is(.flow-track, .flow-unranked)::after { inset-inline: 0 auto; }
 .flow-dialog .flow-unranked { color: transparent; font-size: 0; border: 0; }
@@ -274,6 +279,14 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .flow-dialog .flow-list:last-child .flow-rank { inset-inline: auto .2rem; }
 .flow-dialog .flow-link { stroke-width: 1; }
 .flow-dialog .flow-link.flow-active { stroke-width: 1.25; }
+.flow-selection { display: none; }
+.flow-dialog .flow-selection { display: inline; }
+.flow-selection, .flow-selection .flow-link { pointer-events: none; }
+.flow-dialog .flow-selection .flow-selection-casing {
+  stroke: var(--cds-focus);
+  stroke-width: 2px;
+  opacity: .85;
+}
 @media (max-width: 37rem) {
   .flow-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .flow-controls { grid-template-columns: minmax(0, 1fr); }
@@ -394,7 +407,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
   justify-content: flex-end;
   gap: .25rem .85rem;
   z-index: 1;
-  margin: .3rem 0 0;
+  margin: calc(var(--cds-spacing-03) + 1px + var(--cds-spacing-04)) 0 0;
 }
 /* Reserve the legend's height when an opened data table expands below the disclosure. */
 .chart-footer:has(> .chart-legend) > details::details-content { padding-top: 1.25rem; }
@@ -436,7 +449,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
   .chart-panel, .report-heading, .metrics { break-inside: avoid; }
   .report-section h3 { break-after: avoid; }
   .chart-footer { display: block; }
-  .chart-footer > .chart-legend { justify-content: flex-start; }
+  .chart-footer > .chart-legend { justify-content: flex-start; margin: 0; }
 }
 
 .chart-panel .cds--cc--line path.line { stroke-width: 1.5px; stroke-opacity: .85; }

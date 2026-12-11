@@ -5,8 +5,9 @@ export function createHoverTooltip(container) {
   tooltip.hidden = true;
   container.append(tooltip);
 
-  return (target, label) => {
+  return (target, label, enabled = () => true) => {
     function show() {
+      if (!enabled()) return;
       const bounds = target.getBoundingClientRect();
       tooltip.textContent = label;
       tooltip.hidden = false;

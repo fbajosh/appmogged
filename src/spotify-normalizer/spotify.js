@@ -6,9 +6,11 @@ const api = "https://api.spotify.com/v1";
 const key = "appmogged.spotify-normalizer";
 const ttl = 30 * 60 * 1000;
 const validUri = /^spotify:track:[A-Za-z0-9]+$/;
+const sampleUri = /^spotify:track:AppMoggedSample[0-9]+$/;
+const exportableUri = (uri) => validUri.test(uri) && !sampleUri.test(uri);
 
 export function spotifyTrackUrl(uri) {
-  if (validUri.test(uri)) return `https://open.spotify.com/track/${uri.slice("spotify:track:".length)}`;
+  if (exportableUri(uri)) return `https://open.spotify.com/track/${uri.slice("spotify:track:".length)}`;
 }
 
 export function trackTitle(title, uri) {
@@ -24,7 +26,7 @@ export function trackTitle(title, uri) {
 }
 
 export function orderedUris(result) {
-  return [...new Set(result.tracks.map((row) => row.spotify_track_uri).filter((uri) => validUri.test(uri)))].slice(0, 100);
+  return [...new Set(result.tracks.map((row) => row.spotify_track_uri).filter(exportableUri))].slice(0, 100);
 }
 
 const encode = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");

@@ -4,6 +4,7 @@ import { createTrackExplorer } from "./track-explorer.js";
 import { createHoverTooltip } from "./hover-tooltip.js";
 import { clearReport, renderReadout } from "./report.js";
 import { orderedUris, spotifyTrackUrl, trackTitle } from "./spotify.js";
+import { buildSampleHistory } from "./sample-history.js";
 
 const el = (id) => document.getElementById(id);
 const set = (id, value) => { el(id).textContent = value; };
@@ -13,6 +14,7 @@ const date = (value) => value?.slice(0, 10) || "—";
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const maxBytes = 256 * 1024 * 1024;
 let files = [];
+let sample = false;
 let worker;
 let pending;
 let nextId = 0;
@@ -48,6 +50,7 @@ function busy(value) {
   el("year").disabled = value;
   el("generate").disabled = value;
   el("import").disabled = value || !files.length;
+  el("sample").disabled = value;
   for (const button of el("selected").querySelectorAll("button")) button.disabled = value;
 }
 
@@ -114,10 +117,11 @@ function renderFiles() {
   show("reset", Boolean(files.length || result));
 }
 
-function selectFiles(selected) {
+function selectFiles(selected, isSample = false) {
   if (pending || exportPending) return;
   stopWorker();
   ready = false;
+  sample = isSample;
   clearResults();
   show("settings", false);
   const candidates = selected.filter((file) => /\.(zip|json)$/i.test(file.name));
@@ -171,6 +175,7 @@ async function importFiles() {
     renderTimeline();
     show("settings");
     el("year").focus();
+    return true;
   } catch (exception) {
     if (exception.name !== "AbortError") error(exception.message);
   } finally {
@@ -179,6 +184,10 @@ async function importFiles() {
 }
 
 const timeline = el("report-timeline");
+const exportControl = el("export-spotify-control");
+const exportButton = el("export-spotify");
+const sampleExportNote = "Spotify export is disabled for sample reports.";
+createHoverTooltip(exportControl)(exportControl, sampleExportNote, () => exportButton.disabled);
 const descriptions = {
   washout: "Establishes prior listening history. Incomplete years are also excluded from model fitting.",
   training: "Complete years used to learn how your listening changes after you discover a track.",
@@ -262,12 +271,12 @@ function renderResult(value) {
   const raw = !value.tracks.length;
   const linear = value.validationStatus === "linear";
   const tracks = raw ? value.rawTracks : value.tracks;
-  set("results-title", `${value.reportingYear} Listening Report`);
+  set("results-title", `${sample ? "Sample " : ""}${value.reportingYear} Listening Report`);
   set("model-summary", `Observed through ${value.observedThrough || date(value.observationCutoff)}${linear ? ". Uses linear estimates" : ""}.`);
   set("ranking-title", raw ? "Calendar-year ranking" : linear ? `Top ${tracks.length} by linear estimate` : `Normalized top ${tracks.length}`);
   set("normalized-col", linear ? "Linear estimate" : "Normalized plays");
   set("ranking-description", raw ? "Ranked by actual plays in the selected calendar year."
-    : "Previously discovered tracks keep their observed plays. Tracks first discovered this year are estimated over their first 365 days.");
+    : "Tracks first discovered this year have their playcount extrapolated to a full year. Known tracks contribute as normal.");
   el("warnings").replaceChildren(...value.warnings.map((message) => {
     const item = document.createElement("li");
     item.textContent = message;
@@ -305,7 +314,15 @@ function renderResult(value) {
   show("flow-nav", Boolean(value.rankingComparison));
   show("reset");
   el("csv").disabled = !tracks.length;
-  show("export-spotify", orderedUris(value).length > 0);
+  exportButton.disabled = sample;
+  if (sample) {
+    exportControl.tabIndex = 0;
+    exportControl.setAttribute("aria-description", sampleExportNote);
+  } else {
+    exportControl.removeAttribute("tabindex");
+    exportControl.removeAttribute("aria-description");
+  }
+  show("export-spotify-control", sample || orderedUris(value).length > 0);
 }
 
 function csvValue(value) {
@@ -338,6 +355,12 @@ for (const type of ["dragleave", "drop"]) el("drop").addEventListener(type, (eve
   if (type === "drop") selectFiles(Array.from(event.dataTransfer.files));
 });
 el("import").addEventListener("click", importFiles);
+el("sample").addEventListener("click", async () => {
+  if (pending || exportPending) return;
+  const file = new File([JSON.stringify(buildSampleHistory())], "Sample listening history.json", { type: "application/json" });
+  selectFiles([file], true);
+  if (await importFiles()) await generate();
+});
 el("generate").addEventListener("click", generate);
 el("year").addEventListener("change", renderTimeline);
 el("cancel").addEventListener("click", () => {
@@ -351,6 +374,7 @@ el("reset").addEventListener("click", () => {
   stopWorker();
   ready = false;
   files = [];
+  sample = false;
   clearResults();
   error();
   show("settings", false);
@@ -369,11 +393,11 @@ el("csv").addEventListener("click", () => {
   const csv = [fields, ...rows.map((row) => [result.reportingYear, result.timezone,
     rankingType, result.validationStatus, result.observationCutoff, ...rowFields.map((field) => row[field])])]
     .map((line) => line.map(csvValue).join(",")).join("\r\n");
-  download(`${rankingType}-${result.reportingYear}.csv`, csv, "text/csv;charset=utf-8");
+  download(`${sample ? "sample-" : ""}${rankingType}-${result.reportingYear}.csv`, csv, "text/csv;charset=utf-8");
 });
 el("download-report").addEventListener("click", () => window.print());
 
-el("export-spotify").addEventListener("click", () => {
+exportButton.addEventListener("click", () => {
   if (exportPending || el("export-dialog").open) return;
   const urls = orderedUris(result).map(spotifyTrackUrl);
   el("export-links").value = urls.join("\n");
