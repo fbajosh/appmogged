@@ -66,7 +66,8 @@ function drawCarbon(host, spec, carbon, colors, openTrack) {
 
 function drawHeatmap(host, spec) {
   const table = node("table", null, "data-table analytics-heatmap");
-  table.append(node("caption", `${spec.unit} by ${spec.xLabel.toLowerCase()}`));
+  const label = `${spec.unit} by ${spec.xLabel.toLowerCase()}`;
+  table.append(node("caption", label));
   const headers = table.createTHead().insertRow();
   headers.append(node("th", spec.rowHeading ?? "Discovery year"));
   for (const column of spec.columns) headers.append(node("th", column));
@@ -94,6 +95,9 @@ function drawHeatmap(host, spec) {
     }
   }
   const scroll = node("div", null, "analytics-heat-scroll");
+  scroll.tabIndex = 0;
+  scroll.setAttribute("role", "region");
+  scroll.setAttribute("aria-label", label);
   scroll.append(table);
   host.append(scroll);
 }

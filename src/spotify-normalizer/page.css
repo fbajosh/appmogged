@@ -309,7 +309,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .analytics-controls label { display: flex; flex: 1 1 8rem; flex-direction: column; gap: .25rem; font-size: .75rem; }
 .analytics-controls select { width: 100%; min-width: 0; min-height: 2.25rem; font-size: .8125rem; padding: .35rem .5rem; }
 .analytics-note { margin-bottom: var(--cds-spacing-03); font-size: .8125rem; }
-.analytics-chart { min-width: 0; }
+.analytics-content, .analytics-chart { min-inline-size: 0; }
 .analytics-svg { display: block; width: 100%; min-height: 10rem; }
 .analytics-svg--full { height: var(--analytics-height); }
 .analytics-svg text { fill: var(--cds-text-secondary); font: 12px var(--appmogged-font); }
@@ -326,7 +326,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .analytics-interval-row:hover rect { fill: var(--cds-layer-hover-01); }
 .rank-scatter-panel { margin-top: var(--cds-spacing-05); }
 .analytics-selectable { cursor: pointer; }
-.analytics-heat-scroll { overflow: auto; }
+.analytics-heat-scroll { max-inline-size: 100%; overflow: auto; }
 .analytics-heatmap { width: 100%; font-size: .75rem; border-collapse: separate; border-spacing: 2px; }
 .analytics-heatmap caption { color: var(--cds-text-secondary); padding: .25rem; text-align: start; }
 .analytics-heatmap :is(th, td) { text-align: center; white-space: nowrap; padding: .35rem; }
