@@ -5,6 +5,11 @@ const days = (Date.UTC(2026, 0, 3) - start) / dayMs;
 const artists = ["Lunar Arcade", "Paper Climbers", "The Quiet Current", "Juniper Static",
   "Velvet Antenna", "Sundial Service", "Northbound Signal", "Hollow Orchard",
   "Parallel Weather", "Copper Kites", "Marble Transit", "Amber Frequencies"];
+const newArtists = ["Cobalt Gallery", "Sunday Relay", "Signal Bloom", "Moss Motel", "Poolside Maps",
+  "Weather Bureau", "Linden Field", "Offshore Dial", "Woven Stereo", "Open Quarry", "Streetlight Chorus",
+  "Mineral Hours", "Low Orbit Club", "Brass Envelope", "Violet Commons", "Hinterland Radio",
+  "Golden Median", "Still Harbor", "Flint Cinema", "Apricot Parade"];
+const debutDay = (Date.UTC(2025, 0, 8) - start) / dayMs;
 const adjectives = ["Afterglow", "Borrowed", "Distant", "Electric", "Glass", "Hidden",
   "Ivory", "Midnight", "Neon", "Quiet", "Silver", "Slow"];
 const nouns = ["Bridges", "Clouds", "Frequencies", "Gardens", "Horizon", "Islands",
@@ -19,8 +24,9 @@ export function buildSampleHistory() {
   const integer = (limit) => Math.floor(random() * limit);
   const events = [];
 
-  function track(index) {
-    const artist = artists[index % artists.length];
+  function track(index, discovery = 0) {
+    const artist = discovery >= debutDay && index % 3 !== 0
+      ? newArtists[index % newArtists.length] : artists[index % artists.length];
     const title = `${adjectives[index % adjectives.length]} ${nouns[Math.floor(index / adjectives.length) % nouns.length]}`;
     const volume = Math.floor(index / (adjectives.length * nouns.length)) + 1;
     return {
@@ -35,6 +41,7 @@ export function buildSampleHistory() {
     events.push({
       ...metadata,
       ts: new Date(start + day * dayMs + minute * minuteMs).toISOString(),
+      skipped: skip,
       ms_played: skip ? 6000 + integer(22000) : 133000 + integer(119000),
     });
   }
@@ -53,7 +60,7 @@ export function buildSampleHistory() {
 
   let index = favorites.length;
   for (let discovery = 2; discovery < days; discovery += 2 + integer(4)) {
-    const metadata = track(index++);
+    const metadata = track(index++, discovery);
     play(metadata, discovery, 1080 + integer(240));
     const affinity = random();
     if (affinity < .22) continue;

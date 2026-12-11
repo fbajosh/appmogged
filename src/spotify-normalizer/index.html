@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self' https://accounts.spotify.com https://api.spotify.com https://www.wikidata.org/w/api.php https://commons.wikimedia.org/w/api.php https://unavatar.io/apple-music/; img-src 'self' blob: https://upload.wikimedia.org/wikipedia/commons/ https://thumb.wikimedia.org/wikipedia/commons/; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Spotify Normalizer | AppMogged</title>
   <link rel="icon" href="/appmogged.svg">
   <link rel="preload" href="/spotify-normalizer/fonts/ubuntu-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -91,7 +91,10 @@
       <ul class="notice" id="warnings"></ul>
       <div class="metrics" id="report-metrics"></div>
       <nav class="section-nav" aria-label="Report sections">
-        <a href="#listening">Listening activity</a>
+        <a href="#listening">By month</a>
+        <a href="#weekly-listening">By week</a>
+        <a href="#artists-albums">Artists and albums</a>
+        <a href="#superlatives">Superlatives</a>
         <a href="#discoveries">Top tracks</a>
         <a href="#rank-comparison" id="flow-nav">Rank flow</a>
         <a href="#advanced-activity" id="advanced-activity-nav" hidden>Advanced activity</a>
@@ -99,11 +102,38 @@
         <a href="#method" id="method-nav">Model &amp; data</a>
       </nav>
       <section class="report-section" id="listening" aria-labelledby="listening-title">
-        <h3 id="listening-title">Listening activity</h3>
+        <header class="report-section-heading">
+          <h3 id="listening-title">Listening activity by month</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="activity-charts"></div>
       </section>
+      <section class="report-section" id="weekly-listening" aria-labelledby="weekly-listening-title">
+        <header class="report-section-heading">
+          <h3 id="weekly-listening-title">Listening activity by week</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
+        <div class="chart-grid" id="weekly-charts"></div>
+      </section>
+      <section class="report-section" id="artists-albums" aria-labelledby="artists-albums-title">
+        <header class="report-section-heading">
+          <h3 id="artists-albums-title">Artists and albums</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
+        <div class="chart-grid" id="catalog-charts"></div>
+      </section>
+      <section class="report-section" id="superlatives" aria-labelledby="superlatives-title" hidden>
+        <header class="report-section-heading">
+          <h3 id="superlatives-title">Superlatives</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
+        <div class="metrics" id="superlative-metrics"></div>
+      </section>
       <section class="report-section" id="discoveries" aria-labelledby="discoveries-title">
-        <h3 id="discoveries-title">Top tracks</h3>
+        <header class="report-section-heading">
+          <h3 id="discoveries-title">Top tracks</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="discovery-charts"></div>
         <div class="panel rankings">
           <div class="rankings-header">
@@ -117,7 +147,18 @@
           </div>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Ranked tracks">
             <table class="data-table">
-              <thead><tr><th scope="col">Rank</th><th scope="col">Track</th><th scope="col">Artist</th><th scope="col">Discovered</th><th id="observed-col" scope="col">Observed plays</th><th id="normalized-col" scope="col">First-year estimate</th><th id="explore-col" scope="col">History</th></tr></thead>
+              <thead>
+                <tr id="ranking-columns">
+                  <th scope="col" aria-sort="ascending"><button type="button" data-sort="rank">Rank</button></th>
+                  <th scope="col"><button type="button" data-sort="track">Track</button></th>
+                  <th scope="col"><button type="button" data-sort="artist">Artist</button></th>
+                  <th scope="col"><button type="button" data-sort="discovery">Discovered</button></th>
+                  <th scope="col"><button type="button" data-sort="observed">Observed plays</button></th>
+                  <th id="normalized-col" scope="col"><button id="normalized-label" type="button" data-sort="normalized">Normalized plays</button></th>
+                  <th scope="col"><button type="button" data-sort="duration">Total listening time</button></th>
+                  <th id="explore-col" scope="col">History</th>
+                </tr>
+              </thead>
               <tbody id="ranking"></tbody>
             </table>
           </div>
@@ -138,7 +179,10 @@
         </div>
       </dialog>
       <section class="report-section" id="rank-comparison" aria-labelledby="flow-title" hidden>
-        <h3 id="flow-title">How the rankings changed</h3>
+        <header class="report-section-heading">
+          <h3 id="flow-title">How the rankings changed</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="panel" id="flow-panel">
           <div class="flow-intro">
             <p class="muted">A change can come from extra listening after November 15, normalization, or the boost applied to tracks first discovered during the reporting year. Hover over a row to learn more about it, and click on a row to see additional charts for that track.</p>
@@ -197,15 +241,24 @@
         </div>
       </section>
       <section class="report-section" id="advanced-activity" aria-labelledby="advanced-activity-title" hidden>
-        <h3 id="advanced-activity-title">Advanced activity</h3>
+        <header class="report-section-heading">
+          <h3 id="advanced-activity-title">Advanced activity</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="listening-analytics"></div>
       </section>
       <section class="report-section" id="advanced-tracks" aria-labelledby="advanced-tracks-title" hidden>
-        <h3 id="advanced-tracks-title">Advanced tracks</h3>
+        <header class="report-section-heading">
+          <h3 id="advanced-tracks-title">Advanced tracks</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="track-analytics"></div>
       </section>
       <section class="report-section" id="method" aria-labelledby="method-title">
-        <h3 id="method-title">Model &amp; data quality</h3>
+        <header class="report-section-heading">
+          <h3 id="method-title">Model &amp; data quality</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <p id="validation-summary" class="muted" hidden></p>
         <div class="chart-grid" id="model-charts"></div>
         <div class="chart-grid analytics-grid" id="model-analytics"></div>
@@ -227,8 +280,11 @@
         <button type="button" id="acknowledgements-toggle" aria-expanded="false" aria-controls="footer-acknowledgements">Acknowledgements</button>
         <a href="https://github.com/fbajosh/spotify-normalizer">Github</a>
       </div>
+      <p><a href="https://unavatar.io">Avatars provided by Unavatar</a></p>
       <section id="footer-privacy" aria-labelledby="privacy-toggle" hidden>
         <p>Your listening history and fitted model stay in this browser. If you export a playlist, you can copy the ranked Spotify track links and paste them into Soundiiz. Soundiiz handles the transfer to Spotify.</p>
+        <p>To show Artist Mount Rushmore photos, your browser sends up to four artist names to Wikidata. It requests the matching images and license information from Wikimedia Commons. See the <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikimedia privacy policy</a>.</p>
+        <p>If a portrait is unavailable from Wikimedia, your browser sends that artist’s name to Unavatar to request Apple Music artwork. The sample report uses fixed Wikimedia photos. See the <a href="https://web.unavatar.io/privacy">Unavatar privacy policy</a>.</p>
         <p>Soundiiz is an independent service. Its <a href="https://soundiiz.com/terms">privacy policy</a> explains how it handles data you share with it.</p>
       </section>
       <section id="footer-terms" aria-labelledby="terms-toggle" hidden>

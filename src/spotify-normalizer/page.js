@@ -10,6 +10,7 @@ const el = (id) => document.getElementById(id);
 const set = (id, value) => { el(id).textContent = value; };
 const show = (id, visible = true) => { el(id).hidden = !visible; };
 const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const rankingCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const date = (value) => value?.slice(0, 10) || "—";
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const maxBytes = 256 * 1024 * 1024;
@@ -274,7 +275,7 @@ function renderResult(value) {
   set("results-title", `${sample ? "Sample " : ""}${value.reportingYear} Listening Report`);
   set("model-summary", `Observed through ${value.observedThrough || date(value.observationCutoff)}${linear ? ". Uses linear estimates" : ""}.`);
   set("ranking-title", raw ? "Calendar-year ranking" : linear ? `Top ${tracks.length} by linear estimate` : `Normalized top ${tracks.length}`);
-  set("normalized-col", linear ? "Linear estimate" : "Normalized plays");
+  set("normalized-label", linear ? "Linear estimate" : "Normalized plays");
   set("ranking-description", raw ? "Ranked by actual plays in the selected calendar year."
     : "Tracks first discovered this year have their playcount extrapolated to a full year. Known tracks contribute as normal.");
   el("warnings").replaceChildren(...value.warnings.map((message) => {
@@ -284,30 +285,9 @@ function renderResult(value) {
   }));
   show("normalized-col", !raw);
   show("explore-col", Boolean(value.visualizations));
-  set("observed-col", "Observed plays");
-  el("ranking").replaceChildren(...tracks.map((track) => {
-    const row = document.createElement("tr");
-    fieldCell(row, track.normalized_rank ?? track.rank);
-    row.insertCell().append(trackTitle(track.track ?? "—", track.spotify_track_uri ?? track.canonical_track_id));
-    for (const field of [track.artist, track.discovery_date ?? date(track.discovery_utc),
-      raw ? track.trackplays : track.observed_first_year_trackplays]) fieldCell(row, field);
-    if (!raw) fieldCell(row, formatter.format(track.projected_first_year_trackplays));
-    if (value.visualizations) {
-      const button = document.createElement("button");
-      button.className = "button button--ghost analytics-track-button";
-      button.type = "button";
-      button.textContent = "Explore";
-      button.setAttribute("aria-label", `Explore ${track.track ?? "track"}`);
-      button.onclick = () => openTrack(track.canonical_track_id);
-      row.onclick = (event) => {
-        if (!event.target.closest("a, button")) openTrack(track.canonical_track_id);
-      };
-      row.insertCell().append(button);
-    }
-    return row;
-  }));
+  renderRanking(tracks, raw, Boolean(value.visualizations));
   show("results");
-  renderReadout(value);
+  renderReadout(value, { sample });
   unmountAnalytics?.();
   unmountAnalytics = mountAnalytics(value, openTrack);
   renderRankFlow(value, value.visualizations ? openTrack : undefined);
@@ -323,6 +303,81 @@ function renderResult(value) {
     exportControl.removeAttribute("aria-description");
   }
   show("export-spotify-control", sample || orderedUris(value).length > 0);
+}
+
+function listeningMs(track) {
+  return track.calendar_year_ms ?? track.total_ms_played;
+}
+
+function listeningTime(ms) {
+  if (!Number.isFinite(ms)) return "—";
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const clock = [minutes % 60, seconds % 60].map((value) => String(value).padStart(2, "0")).join(":");
+  return `${hours}:${clock}`;
+}
+
+function renderRanking(tracks, raw, history) {
+  const columns = {
+    rank: (track) => track.normalized_rank ?? track.rank,
+    track: (track) => track.track,
+    artist: (track) => track.artist,
+    discovery: (track) => track.discovery_date ?? track.discovery_utc?.slice(0, 10),
+    observed: (track) => raw ? track.trackplays : track.observed_first_year_trackplays,
+    normalized: (track) => track.projected_first_year_trackplays,
+    duration: listeningMs,
+  };
+  const buttons = [...el("ranking-columns").querySelectorAll("button[data-sort]")];
+  let column = "rank";
+  let descending = false;
+  function draw() {
+    for (const button of buttons) {
+      if (button.dataset.sort === column) button.parentElement.setAttribute("aria-sort", descending ? "descending" : "ascending");
+      else button.parentElement.removeAttribute("aria-sort");
+    }
+    const read = columns[column];
+    const rows = tracks.toSorted((left, right) => {
+      const a = read(left), b = read(right);
+      const byRank = columns.rank(left) - columns.rank(right);
+      if (a == null || b == null) return Number(a == null) - Number(b == null) || byRank;
+      const order = typeof a === "number" ? a - b : rankingCollator.compare(a, b);
+      return (descending ? -order : order) || byRank;
+    });
+    el("ranking").replaceChildren(...rows.map((track) => {
+      const row = document.createElement("tr");
+      fieldCell(row, columns.rank(track));
+      row.insertCell().append(trackTitle(track.track ?? "—", track.spotify_track_uri ?? track.canonical_track_id));
+      for (const field of ["artist", "discovery", "observed"]) fieldCell(row, columns[field](track));
+      if (!raw) {
+        const normalized = columns.normalized(track);
+        fieldCell(row, normalized == null ? null : formatter.format(normalized));
+      }
+      fieldCell(row, listeningTime(listeningMs(track)));
+      if (history) {
+        const button = document.createElement("button");
+        button.className = "button button--ghost analytics-track-button";
+        button.type = "button";
+        button.textContent = "Explore";
+        button.setAttribute("aria-label", `Explore ${track.track ?? "track"}`);
+        button.onclick = () => openTrack(track.canonical_track_id);
+        row.onclick = (event) => {
+          if (!event.target.closest("a, button")) openTrack(track.canonical_track_id);
+        };
+        row.insertCell().append(button);
+      }
+      return row;
+    }));
+  }
+  for (const button of buttons) {
+    button.onclick = () => {
+      const key = button.dataset.sort;
+      descending = key === column ? !descending : ["duration", "observed", "normalized"].includes(key);
+      column = key;
+      draw();
+    };
+  }
+  draw();
 }
 
 function csvValue(value) {
@@ -387,11 +442,13 @@ el("csv").addEventListener("click", () => {
   const rankingType = !normalized ? "raw" : result.validationStatus === "linear" ? "linear" : "normalized";
   const rows = normalized ? result.tracks : result.rawTracks;
   const uriField = "spotify_track_uri";
+  const durationField = "total_listening_time_seconds";
   const rowFields = Object.keys(rows[0]).filter((field) => field !== uriField);
+  rowFields.push(durationField);
   if (normalized || rows.some((row) => Object.hasOwn(row, uriField))) rowFields.push(uriField);
   const fields = ["reporting_year", "timezone", "ranking_type", "validation_status", "observation_cutoff", ...rowFields];
   const csv = [fields, ...rows.map((row) => [result.reportingYear, result.timezone,
-    rankingType, result.validationStatus, result.observationCutoff, ...rowFields.map((field) => row[field])])]
+    rankingType, result.validationStatus, result.observationCutoff, ...rowFields.map((field) => field === durationField ? listeningMs(row) / 1000 : row[field])])]
     .map((line) => line.map(csvValue).join(",")).join("\r\n");
   download(`${sample ? "sample-" : ""}${rankingType}-${result.reportingYear}.csv`, csv, "text/csv;charset=utf-8");
 });
