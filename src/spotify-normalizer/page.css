@@ -182,6 +182,11 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .rushmore-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .rushmore-image.is-loaded { opacity: 1; }
 .rushmore-credit { margin-block-start: .35rem; font-size: .6875rem; line-height: 1.4; overflow-wrap: anywhere; }
+.rushmore-credit-details summary { width: fit-content; margin-inline: auto; padding-block: .125rem; color: var(--cds-link-primary); }
+@media print {
+  .rushmore-credit-details summary { display: none; }
+  .rushmore-credit-details::details-content { content-visibility: visible; }
+}
 @supports (grid-template-rows: subgrid) {
   .rushmore-list { grid-template-rows: auto auto; row-gap: 0; }
   .rushmore-list .rushmore-artist { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-items: start; }

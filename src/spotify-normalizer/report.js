@@ -494,18 +494,24 @@ function portraitCard(artist, sample) {
       placeholder.hidden = true;
       image.classList.add("is-loaded");
       const caption = markup("figcaption", "rushmore-credit muted");
+      if (portrait.credit) caption.append(`Photo by ${portrait.credit}.`);
+      const credits = markup("details", "rushmore-credit-details");
+      const summary = markup("summary", "", "Credits");
+      summary.setAttribute("aria-label", `Credits for ${artist}’s photo`);
+      const attribution = markup("p");
       const source = markup("a", "", "Wikimedia Commons");
       source.href = portrait.source;
-      if (portrait.credit) caption.append(`Photo by ${portrait.credit}. `);
-      caption.append(source, ", ");
+      attribution.append(source, ", ");
       if (portrait.terms) {
         const license = markup("a", "", portrait.license);
         license.href = portrait.terms;
-        caption.append(license);
+        attribution.append(license);
       } else {
-        caption.append(portrait.license);
+        attribution.append(portrait.license);
       }
-      caption.append(". Cropped to square.");
+      attribution.append(". Cropped to square.");
+      credits.append(summary, attribution);
+      caption.append(credits);
       figure.append(caption);
     }, { once: true });
     imageFrame.append(image);
