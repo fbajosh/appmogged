@@ -1,0 +1,10 @@
+:root {
+  /* Site colors from the landing page and AppMogged mark. */
+  --appmogged-background: #131313;
+  --appmogged-panel: #1c1c1c;
+  --appmogged-raised: #232323;
+  --appmogged-line: #373737;
+  --appmogged-pink: #ec407a;
+  --appmogged-violet: #ab47bc;
+  --appmogged-font: Arial, Helvetica, sans-serif;
+}

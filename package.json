@@ -6,7 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prebuild": "node scripts/sync-normalizer.mjs",
+    "prepare:normalizer": "python3 scripts/fetch-normalizer-runtime.py && npm run prepare:normalizer-charts",
+    "sync:normalizer": "node scripts/sync-normalizer.mjs",
+    "test": "node --test",
+    "prepare:normalizer-charts": "node scripts/prepare-normalizer-charts.mjs"
   },
   "devDependencies": {
     "vite": "^8.0.3"

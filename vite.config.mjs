@@ -64,6 +64,8 @@ export default defineConfig({
       input: {
         index: resolve("src/index.html"),
         404: resolve("src/404.html"),
+        normalizer: resolve("src/spotify-normalizer/index.html"),
+        normalizerCallback: resolve("src/spotify-normalizer/callback/index.html"),
       },
     },
   },

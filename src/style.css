@@ -1,3 +1,5 @@
+@import "./theme/appmogged.css";
+
 * {
     margin: 0;
     padding: 0;
@@ -9,7 +11,7 @@ body {
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
-    background: #131313;
+    background: var(--appmogged-background);
 }
 
 .container {
@@ -44,7 +46,7 @@ body.scrolled .triangle-bottom-left {
 .background {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle, #1C1C1C 0%, #131313 100%);
+    background: radial-gradient(circle, var(--appmogged-panel) 0%, var(--appmogged-background) 100%);
     z-index: 0;
 }
 
@@ -272,7 +274,7 @@ body.scrolled .triangle-bottom-left {
     max-height: 100%;
     overflow-y: hidden;
     overscroll-behavior: contain;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--appmogged-font);
     text-align: left;
 }
 
