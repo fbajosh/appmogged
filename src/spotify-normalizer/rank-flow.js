@@ -1,0 +1,253 @@
+import { trackTitle } from "./spotify.js";
+
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
+const svgNS = "http://www.w3.org/2000/svg";
+const categories = { gain: "Gained rank", loss: "Lost rank", same: "Same rank", entered: "Entered", exited: "Exited" };
+const unranked = { outside: "Outside top 100", ineligible: "Ineligible or unobserved" };
+const fmt = (value) => value == null ? "—" : number.format(value);
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function missingKind(state) {
+  return state === "Outside the top 100" ? "outside" : "ineligible";
+}
+
+export function compareFlow(actual, normalized) {
+  const left = new Map(actual.tracks.map((row) => [row.id, row]));
+  const right = new Map(normalized.tracks.map((row) => [row.id, row]));
+  const totals = { shared: 0, gain: 0, loss: 0, same: 0, entered: 0, exited: 0, displacement: 0 };
+  const links = [];
+  for (const id of new Set([...left.keys(), ...right.keys()])) {
+    const a = left.get(id);
+    const b = right.get(id);
+    const delta = a && b ? a.rank - b.rank : null;
+    const category = !a ? "entered" : !b ? "exited" : delta > 0 ? "gain" : delta < 0 ? "loss" : "same";
+    totals[category]++;
+    if (delta !== null) {
+      totals.shared++;
+      totals.displacement += Math.abs(delta);
+    }
+    links.push({ id, a, b, delta, category,
+      leftState: a ? a.eligibility : actual.states[id],
+      rightState: b ? b.eligibility : normalized.states[id] });
+  }
+  return { links, totals, overlap: links.length ? totals.shared / links.length : null,
+    meanDisplacement: totals.shared ? totals.displacement / totals.shared : null };
+}
+
+function appendDetail(list, label, value) {
+  const pair = element("div");
+  pair.append(element("dt", "", label), element("dd", "", value));
+  list.append(pair);
+}
+
+function renderDetails(node, link) {
+  if (!link) {
+    node.replaceChildren(element("p", "muted", "Focus or select a track to see its rank, plays, and eligibility."));
+    return;
+  }
+  const track = link.b ?? link.a;
+  const title = element("h5");
+  title.append(trackTitle(track.track || "Unknown track", track.spotifyUri));
+  if (track.artist) title.append(` · ${track.artist}`);
+  const details = element("dl", "data-details");
+  appendDetail(details, "Discovery date", track.discovery?.slice(0, 10) ?? "—");
+  appendDetail(details, "Actual rank", link.a ? `#${link.a.rank}` : link.leftState ?? "Unranked");
+  appendDetail(details, "Normalized rank", link.b ? `#${link.b.rank}` : link.rightState ?? "Unranked");
+  appendDetail(details, "Rank change", link.delta == null ? categories[link.category]
+    : link.delta === 0 ? "Unchanged" : `${link.delta > 0 ? "+" : "−"}${fmt(Math.abs(link.delta))} places`);
+  appendDetail(details, "Actual trackplays", fmt(link.a?.score));
+  appendDetail(details, "Estimated first-year plays", fmt(link.b?.score));
+  appendDetail(details, "Normalization multiplier", link.b?.multiplier == null ? "—" : `${fmt(link.b.multiplier)}×`);
+  appendDetail(details, "Normalized eligibility", link.rightState ?? "—");
+  node.replaceChildren(title, details);
+}
+
+function cutoffLabel(dataset, early) {
+  const day = dataset.target.slice(8, 10).replace(/^0/, "");
+  const date = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" })
+    .format(new Date(dataset.target + "T12:00:00Z")) + " " + day;
+  return (early ? `Through ${date}` : `Full year · ${date}`) + (dataset.incomplete ? " · partial export" : "");
+}
+
+function flowDescription(dataset) {
+  if (dataset.unavailable) return "Personalized normalization is unavailable for this export.";
+  return dataset.provisional ? `Provisional through ${dataset.observedThrough}.` : `Observed through ${dataset.observedThrough}.`;
+}
+
+export function renderRankFlow(result) {
+  const section = document.getElementById("rank-comparison");
+  const datasets = result.rankingComparison;
+  section.hidden = !datasets;
+  if (!datasets) return;
+  const linear = result.validationStatus === "linear";
+  section.querySelector('label[for="flow-normalized"]').textContent = linear ? "Linear estimates" : "Normalized trackplays";
+  section.querySelector(".flow-note").textContent = linear
+    ? "Overlap is shared tracks divided by all distinct tracks in the selected lists. Estimates use the observed daily play rate."
+    : "Overlap is shared tracks divided by all distinct tracks in the selected lists. Playlist creation uses the annual normalized ranking.";
+  const actualSelect = document.getElementById("flow-actual");
+  const normSelect = document.getElementById("flow-normalized");
+  for (const [select, keys] of [[actualSelect, ["RAW_NOV", "RAW_DEC"]], [normSelect, ["NORM_NOV", "NORM_DEC"]]]) {
+    select.replaceChildren(...keys.map((key, index) => new Option(cutoffLabel(datasets[key], index === 0), key)));
+  }
+  actualSelect.value = "RAW_NOV";
+  normSelect.value = "NORM_DEC";
+  const actualOutside = document.getElementById("flow-actual-outside");
+  const normOutside = document.getElementById("flow-normalized-outside");
+  actualOutside.checked = normOutside.checked = true;
+  const panel = document.getElementById("flow-panel");
+  const content = document.getElementById("flow-content");
+  const dialog = document.getElementById("flow-dialog");
+  const expand = document.getElementById("flow-expand");
+  const legend = document.getElementById("flow-legend");
+  const details = document.getElementById("flow-track");
+  const chart = document.getElementById("flow-chart");
+  let selected;
+  let focused;
+  let inlineScroll = 0;
+
+  expand.onclick = () => {
+    inlineScroll = chart.scrollTop;
+    dialog.append(content);
+    dialog.querySelector("header").insertBefore(legend, document.getElementById("flow-close"));
+    dialog.showModal();
+  };
+  document.getElementById("flow-close").onclick = () => dialog.close();
+  dialog.onclose = () => {
+    content.insertBefore(legend, chart);
+    panel.append(content);
+    chart.scrollTop = inlineScroll;
+  };
+
+  function draw() {
+    const actual = datasets[actualSelect.value];
+    const normalized = datasets[normSelect.value];
+    document.getElementById("flow-actual-status").textContent = flowDescription(actual);
+    document.getElementById("flow-normalized-status").textContent = flowDescription(normalized);
+    const metrics = document.getElementById("flow-metrics");
+    metrics.replaceChildren();
+    chart.replaceChildren();
+    expand.hidden = true;
+    if (normalized.unavailable) {
+      chart.append(element("p", "muted", "The actual rankings are available in the track list. Rank flow needs a fitted model."));
+      renderDetails(details);
+      return;
+    }
+    const { links, totals, overlap, meanDisplacement } = compareFlow(actual, normalized);
+    for (const [label, value] of [
+      ["Shared", totals.shared], ["Entered", totals.entered], ["Exited", totals.exited],
+      ["Gained", totals.gain], ["Lost", totals.loss], ["Unchanged", totals.same],
+      ["Mean absolute rank change", meanDisplacement === null ? "—" : fmt(meanDisplacement)],
+      ["Top-list overlap", overlap === null ? "—" : percent.format(overlap)],
+    ]) appendDetail(metrics, label, value);
+    if (!links.length) {
+      chart.append(element("p", "muted", "No tracks qualified for either selected ranking."));
+      renderDetails(details);
+      return;
+    }
+
+    expand.hidden = false;
+    const visibleLinks = links.filter((link) => (link.a || actualOutside.checked) && (link.b || normOutside.checked));
+    const left = element("div", "flow-list");
+    const right = element("div", "flow-list");
+    const lanes = document.createElementNS(svgNS, "svg");
+    lanes.setAttribute("class", "flow-lanes");
+    lanes.setAttribute("aria-hidden", "true");
+    lanes.setAttribute("preserveAspectRatio", "none");
+    const middle = element("div", "flow-middle");
+    middle.append(lanes);
+    chart.append(left, middle, right);
+    const graphHeight = Math.max(actual.tracks.length, normalized.tracks.length);
+    const leftMissing = new Map();
+    const rightMissing = new Map();
+    for (const link of visibleLinks) {
+      if (!link.a) leftMissing.set(missingKind(link.leftState), 0);
+      if (!link.b) rightMissing.set(missingKind(link.rightState), 0);
+    }
+    function addUnranked(list, groups, rankedLength) {
+      if (!groups.size) return;
+      for (let i = rankedLength; i < graphHeight; i++) list.append(element("div", "flow-blank"));
+      for (const [i, kind] of Object.keys(unranked).filter((item) => groups.has(item)).entries()) {
+        groups.set(kind, graphHeight + i);
+        list.append(element("div", `flow-unranked flow-unranked--${kind}`, unranked[kind]));
+      }
+    }
+    const byId = new Map(links.map((link) => [link.id, link]));
+    if (!byId.has(selected)) selected = null;
+    const marks = new Map();
+    const addMark = (id, node) => {
+      if (!marks.has(id)) marks.set(id, []);
+      marks.get(id).push(node);
+    };
+    function highlight(id) {
+      chart.classList.toggle("flow-has-selection", Boolean(id));
+      for (const [key, nodes] of marks) {
+        for (const node of nodes) {
+          node.classList.toggle("flow-active", key === id);
+          if (node.tagName === "BUTTON") node.setAttribute("aria-pressed", String(key === selected));
+        }
+      }
+      renderDetails(details, byId.get(id));
+    }
+    function bind(node, id, control = node) {
+      addMark(id, node);
+      if (control !== node) addMark(id, control);
+      node.addEventListener("pointerenter", () => highlight(id));
+      node.addEventListener("pointerleave", () => highlight(focused ?? selected));
+      node.addEventListener("focusin", () => { focused = id; highlight(id); });
+      node.addEventListener("focusout", (event) => {
+        if (node.contains(event.relatedTarget) || details.contains(event.relatedTarget)) return;
+        focused = null;
+        highlight(selected);
+      });
+      control.addEventListener("click", () => { selected = selected === id ? null : id; highlight(selected ?? focused); });
+    }
+    function addTracks(list, set) {
+      for (const item of set.tracks) {
+        const name = [item.track || "Unknown track", item.artist].filter(Boolean).join(" · ");
+        const track = element("div", "flow-track");
+        const button = element("button", "flow-select");
+        const label = element("span", "flow-name");
+        button.type = "button";
+        button.title = name;
+        button.setAttribute("aria-label", `Rank ${item.rank}, ${name}. ${categories[byId.get(item.id).category]}`);
+        track.classList.toggle("flow-tick", item.rank === 1 || item.rank % 10 === 0);
+        button.append(element("span", "flow-rank", item.rank));
+        label.append(trackTitle(item.track || "Unknown track", item.spotifyUri));
+        if (item.artist) label.append(` · ${item.artist}`);
+        track.append(button, label);
+        bind(track, item.id, button);
+        list.append(track);
+      }
+    }
+    addTracks(left, actual);
+    addTracks(right, normalized);
+    addUnranked(left, leftMissing, actual.tracks.length);
+    addUnranked(right, rightMissing, normalized.tracks.length);
+    const rowCount = graphHeight + Math.max(leftMissing.size, rightMissing.size);
+    chart.style.setProperty("--flow-rows", rowCount);
+    lanes.setAttribute("viewBox", `0 0 160 ${rowCount}`);
+    for (const link of visibleLinks) {
+      const y1 = (link.a ? link.a.rank - 1 : leftMissing.get(missingKind(link.leftState))) + .5;
+      const y2 = (link.b ? link.b.rank - 1 : rightMissing.get(missingKind(link.rightState))) + .5;
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", `M 0 ${y1} C 72 ${y1}, 88 ${y2}, 160 ${y2}`);
+      path.setAttribute("class", `flow-link flow-${link.category}`);
+      bind(path, link.id);
+      lanes.append(path);
+    }
+    highlight(selected);
+  }
+  const redraw = () => { focused = null; chart.scrollTop = 0; draw(); };
+  actualSelect.onchange = redraw;
+  normSelect.onchange = redraw;
+  actualOutside.onchange = draw;
+  normOutside.onchange = draw;
+  redraw();
+}
