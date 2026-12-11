@@ -504,13 +504,10 @@ function renderSuperlatives(awards) {
     list.append(...artists.map((artist) => markup("li", "", artist)));
     card.append(markup("h4", "metric-title", "Artist Mount Rushmore"), list);
     if (totalMs > 0) {
-      const disclosure = markup("details", "disclosure rushmore-share");
       const subject = artists.length === 4 ? "These four artists" : artists.length === 1 ? "This artist" : "These artists";
-      disclosure.append(
-        markup("summary", "", `${subject} made up ${percentage.format(listeningMs / totalMs)} of your listening this year.`),
-        markup("p", "muted", `${number.format(listeningMs / 3600000)} of ${number.format(totalMs / 3600000)} hours listened.`),
-      );
-      card.append(disclosure);
+      const hours = `${number.format(listeningMs / 3600000)} of ${number.format(totalMs / 3600000)} hours`;
+      card.append(markup("p", "rushmore-share muted",
+        `${subject} made up ${percentage.format(listeningMs / totalMs)} of your listening this year (${hours}).`));
     }
     host.append(card);
   }

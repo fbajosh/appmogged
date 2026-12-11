@@ -174,9 +174,7 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .superlative-value { margin-block: var(--cds-spacing-03); font-size: 1.2rem; line-height: 1.25; }
 .rushmore-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--cds-spacing-04); margin: var(--cds-spacing-05) 0; padding: 0; list-style: none; text-align: center; font-size: clamp(.875rem, 2vw, 1.2rem); }
 .rushmore-list li { margin: 0; }
-.rushmore-share { font-size: .875rem; }
-.rushmore-share summary { color: var(--cds-link-primary); }
-.rushmore-share p { padding-block-end: var(--cds-spacing-04); }
+.rushmore-share { border-top: 1px solid var(--cds-border-subtle-01); padding-block-start: var(--cds-spacing-04); font-size: .875rem; }
 .fallback-chart text { fill: var(--cds-text-secondary); font: 11px var(--appmogged-font); }
 .fallback-chart .gridline { stroke: var(--cds-border-subtle-01); stroke-width: 1; }
 .fallback-chart .series-line { fill: none; stroke: var(--series-color); stroke-width: 1.5; stroke-opacity: .85; }
