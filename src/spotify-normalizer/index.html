@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self'; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Spotify Normalizer | AppMogged</title>
+  <link rel="icon" href="/appmogged.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu+Sans:wght@600&amp;display=swap">
+  <link rel="stylesheet" href="/spotify-normalizer/page.css">
+  <script type="module" src="/spotify-normalizer/page.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <div class="frame header-content">
+      <a class="brand" href="/"><img src="/appmogged.svg" width="108" height="37" alt="AppMogged"></a>
+      <button class="button button--ghost" id="reset" type="button" hidden>Reset report</button>
+    </div>
+  </header>
+  <main class="frame" id="main-content">
+    <div class="setup-grid">
+      <section class="hero" aria-labelledby="hero-title">
+        <h1 id="hero-title">Spotify<br>Normalizer</h1>
+        <p>Find the tracks you might have played most if each discovery had a full year in rotation. See how the estimates compare with the listening you actually did.</p>
+      </section>
+      <details class="disclosure import-instructions">
+        <summary>How to get your listening history</summary>
+        <ol>
+          <li>Open <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">Spotify Account Privacy</a>.</li>
+          <li>Under Download your data, request Extended streaming history.</li>
+          <li>Click request. Spotify will send you an email to confirm. You must confirm the request by clicking Confirm in the email</li>
+          <li>Spotify will begin collecting your data. They say it may take up to a month, but generally takes less than 24 hours</li>
+          <li>Keep an eye for the email with your data. It will include a link to download your data.</li>
+          <li>Upload the zip here. Your data stays on your computer - nothing is communicated back to AppMogged.</li>
+        </ol>
+      </details>
+      <div class="setup-controls">
+        <section class="panel" id="import-panel">
+          <h2>Import listening history</h2>
+          <p class="muted">Your files are processed on this device.</p>
+          <div class="drop-zone" id="drop">
+            <label for="files">Spotify export files</label>
+            <input id="files" type="file" accept=".zip,.json,application/zip,application/json" multiple>
+            <p class="muted">Choose or drop a ZIP export or JSON history files.</p>
+          </div>
+          <ul class="file-list" id="selected"></ul>
+          <button class="button button--primary" id="import" type="button" disabled>Read listening history</button>
+        </section>
+        <section class="panel" id="settings" hidden>
+          <h2>Generate a report</h2>
+          <table class="data-table setup-coverage"><tbody id="coverage"></tbody></table>
+          <div class="setup-timeline">
+            <h3>How your history is used</h3>
+            <ol id="report-timeline" aria-label="Listening history year assignments" tabindex="0"></ol>
+            <ul id="timeline-legend" aria-label="Year categories">
+              <li data-role="washout">Washout</li><li data-role="training">Training</li>
+              <li data-role="validation">Validation</li><li data-role="reporting">Reporting</li>
+              <li data-role="unused">Unused</li>
+            </ul>
+            <p class="muted" id="timeline-note"></p>
+          </div>
+          <div class="actions actions--end">
+            <div class="field"><label for="year">Reporting year</label><select id="year"></select></div>
+            <button class="button button--primary" id="generate" type="button">Generate report</button>
+          </div>
+        </section>
+        <div class="panel progress-panel" id="progress" hidden>
+          <p id="stage" role="status" aria-live="polite"></p>
+          <div class="activity-bar" role="progressbar" aria-label="Processing listening history"></div>
+          <button class="button button--ghost" id="cancel" type="button">Cancel</button>
+        </div>
+        <p class="notice" id="error" role="alert" hidden></p>
+      </div>
+    </div>
+    <section class="report" id="results" hidden>
+      <div class="report-heading">
+        <div><h2 id="results-title" tabindex="-1"></h2><p class="muted" id="model-summary"></p></div>
+        <span class="tag" id="validation-status"></span>
+      </div>
+      <ul class="notice" id="warnings"></ul>
+      <div class="metrics" id="report-metrics"></div>
+      <nav class="section-nav" aria-label="Report sections">
+        <a href="#listening">Listening</a>
+        <a href="#discoveries">Top tracks</a>
+        <a href="#rank-comparison" id="flow-nav">Rank flow</a>
+        <a href="#method" id="method-nav">Model &amp; data</a>
+      </nav>
+      <section class="report-section" id="listening" aria-labelledby="listening-title">
+        <h3 id="listening-title">Listening activity</h3>
+        <div class="chart-grid" id="activity-charts"></div>
+      </section>
+      <section class="report-section" id="discoveries" aria-labelledby="discoveries-title">
+        <h3 id="discoveries-title">Top tracks</h3>
+        <div class="chart-grid" id="discovery-charts"></div>
+        <div class="panel rankings">
+          <div class="rankings-header">
+            <div><h4 id="ranking-title">Track ranking</h4><p class="muted" id="ranking-description"></p></div>
+            <div class="actions">
+              <button class="button button--secondary" id="csv" type="button">Download CSV</button>
+              <button class="button button--ghost" id="uris" type="button">Download track URIs</button>
+              <button class="button button--primary" id="connect" type="button" hidden>Connect Spotify</button>
+            </div>
+          </div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Ranked tracks">
+            <table class="data-table">
+              <thead><tr><th scope="col">Rank</th><th scope="col">Track</th><th scope="col">Artist</th><th scope="col">Discovered</th><th id="observed-col" scope="col">Observed plays</th><th id="normalized-col" scope="col">First-year estimate</th></tr></thead>
+              <tbody id="ranking"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section class="report-section" id="rank-comparison" aria-labelledby="flow-title" hidden>
+        <h3 id="flow-title">How the rankings changed</h3>
+        <div class="panel" id="flow-panel">
+          <div class="flow-intro">
+            <p class="muted">Each line is one track. A change can come from extra listening after November 15, normalization, or which tracks qualify for the discovery cohort.</p>
+            <button class="button button--secondary" id="flow-expand" type="button" aria-haspopup="dialog" aria-controls="flow-dialog" hidden>Expand chart</button>
+          </div>
+          <div id="flow-content" class="flow-content">
+            <div class="flow-controls">
+              <div class="field">
+                <label for="flow-actual">Actual trackplays</label>
+                <select id="flow-actual"></select>
+                <p class="muted" id="flow-actual-status"></p>
+                <label class="flow-filter"><input id="flow-actual-outside" type="checkbox" aria-label="Show tracks outside the actual top 100" aria-controls="flow-chart" checked> Show tracks outside top 100</label>
+              </div>
+              <div class="field">
+                <label for="flow-normalized">Normalized trackplays</label>
+                <select id="flow-normalized"></select>
+                <p class="muted" id="flow-normalized-status"></p>
+                <label class="flow-filter"><input id="flow-normalized-outside" type="checkbox" aria-label="Show tracks outside the normalized top 100" aria-controls="flow-chart" checked> Show tracks outside top 100</label>
+              </div>
+            </div>
+            <dl class="data-details flow-metrics" id="flow-metrics" aria-live="polite"></dl>
+            <ul class="chart-legend flow-legend" id="flow-legend" aria-label="Rank changes">
+              <li class="legend-gain">Gained</li><li class="legend-loss">Lost</li><li class="legend-same">Same rank</li><li class="legend-entered">Entered</li><li class="legend-exited">Exited</li>
+            </ul>
+            <div id="flow-chart" class="flow-chart" role="region" aria-label="Top 100 rank flow" tabindex="0"></div>
+            <div id="flow-track" class="flow-detail" aria-live="polite"></div>
+            <p class="muted flow-note">Overlap is shared tracks divided by all distinct tracks in the selected lists. Playlist creation uses the annual normalized ranking.</p>
+          </div>
+        </div>
+        <dialog class="flow-dialog" id="flow-dialog" aria-labelledby="flow-dialog-title">
+          <header class="flow-dialog-header">
+            <h3 id="flow-dialog-title">How the rankings changed</h3>
+            <button class="button button--ghost" id="flow-close" type="button" autofocus>Close expanded view</button>
+          </header>
+        </dialog>
+      </section>
+      <section class="report-section" id="method" aria-labelledby="method-title">
+        <h3 id="method-title">Model &amp; data quality</h3>
+        <p id="validation-summary" class="muted" hidden></p>
+        <div class="chart-grid" id="model-charts"></div>
+        <details class="disclosure panel" id="data-coverage">
+          <summary>Imported data and coverage</summary>
+          <dl id="import-details" class="data-details"></dl>
+        </details>
+      </section>
+    </section>
+    <section class="panel" id="playlist" hidden>
+      <h2>Private Spotify playlist</h2>
+      <p id="playlist-summary"></p>
+      <div class="actions actions--end">
+        <div class="field"><label for="playlist-name">Playlist name</label><input id="playlist-name" maxlength="100"></div>
+        <button class="button button--primary" id="create" type="button">Create private playlist</button>
+      </div>
+      <p id="playlist-status" role="status"></p>
+      <a id="playlist-link" target="_blank" rel="noopener noreferrer" hidden>Open playlist in Spotify</a>
+    </section>
+    <footer class="page-footer">
+      <details class="disclosure">
+        <summary>Privacy</summary>
+        <p>Your listening history and fitted model stay in this browser. If you connect Spotify, Spotify receives the authorization request, approved playlist name, and track IDs. This tab temporarily stores the report so you can return from sign-in. Use Reset report to clear app data and <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Spotify’s app settings</a> to revoke access.</p>
+        <p>AppMogged is independent of Spotify.</p>
+      </details>
+    </footer>
+  </main>
+</body>
+</html>

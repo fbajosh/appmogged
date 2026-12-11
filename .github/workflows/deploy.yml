@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
+      VITE_SPOTIFY_PLAYLISTS: ${{ vars.SPOTIFY_NORMALIZER_PLAYLISTS }}
       DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
       DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
       DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
@@ -53,6 +54,15 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Test the website
+        run: npm test
+
+      - name: Stage the Spotify Normalizer runtime
+        run: npm run prepare:normalizer
+
+      - name: Test the staged WebAssembly engine
+        run: node scripts/smoke-normalizer-runtime.mjs
 
       - name: Build site
         run: npm run build

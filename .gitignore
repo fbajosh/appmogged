@@ -4,3 +4,7 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Staged pinned Python/WebAssembly runtime
+src/public/spotify-normalizer/runtime/
+src/public/spotify-normalizer/charts/
