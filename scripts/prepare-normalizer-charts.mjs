@@ -13,7 +13,7 @@ try {
   const input = join(directory, "index.mjs");
   await writeFile(input, `
 import "@carbon/charts/dist/styles.css";
-export { GroupedBarChart, LineChart, SimpleBarChart } from "@carbon/charts";
+export { BubbleChart, GroupedBarChart, HeatmapChart, LineChart, ScatterChart, SimpleBarChart, StackedAreaChart } from "@carbon/charts";
 `);
   const output = join(directory, "dist");
   await build({

@@ -81,7 +81,7 @@ function flowDescription(dataset) {
   return dataset.provisional ? `Provisional through ${dataset.observedThrough}.` : `Observed through ${dataset.observedThrough}.`;
 }
 
-export function renderRankFlow(result) {
+export function renderRankFlow(result, openTrack) {
   const section = document.getElementById("rank-comparison");
   const datasets = result.rankingComparison;
   section.hidden = !datasets;
@@ -206,7 +206,13 @@ export function renderRankFlow(result) {
         focused = null;
         highlight(selected);
       });
-      control.addEventListener("click", () => { selected = selected === id ? null : id; highlight(selected ?? focused); });
+      control.addEventListener("click", () => {
+        selected = selected === id ? null : id;
+        highlight(selected ?? focused);
+        const link = byId.get(id);
+        const key = link.b ? normSelect.value : actualSelect.value;
+        openTrack?.(id, key.endsWith("NOV") ? "nov" : "annual");
+      });
     }
     function addTracks(list, set) {
       for (const item of set.tracks) {
