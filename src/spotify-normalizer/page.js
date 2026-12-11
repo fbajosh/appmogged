@@ -3,7 +3,7 @@ import { mountAnalytics } from "./analytics.js";
 import { createTrackExplorer } from "./track-explorer.js";
 import { createHoverTooltip } from "./hover-tooltip.js";
 import { clearReport, renderReadout } from "./report.js";
-import { clearSession, createPlaylist, loadSession, orderedUris, spotifyEnabled, startAuthorization, trackTitle } from "./spotify.js";
+import { orderedUris, spotifyTrackUrl, trackTitle } from "./spotify.js";
 
 const el = (id) => document.getElementById(id);
 const set = (id, value) => { el(id).textContent = value; };
@@ -19,7 +19,7 @@ let nextId = 0;
 let result;
 let ready = false;
 let historySummary;
-let spotifyBusy = false;
+let exportPending = false;
 const footerButtons = [...document.querySelectorAll(".footer-actions button")];
 for (const button of footerButtons) {
   button.addEventListener("click", () => {
@@ -94,10 +94,8 @@ function clearResults() {
   el("ranking").replaceChildren();
   el("warnings").replaceChildren();
   show("results", false);
-  show("playlist", false);
-  set("playlist-status", "");
-  el("playlist-name").value = "";
-  clearSession();
+  el("export-dialog").close();
+  el("export-links").value = "";
 }
 
 function renderFiles() {
@@ -117,7 +115,7 @@ function renderFiles() {
 }
 
 function selectFiles(selected) {
-  if (pending || spotifyBusy) return;
+  if (pending || exportPending) return;
   stopWorker();
   ready = false;
   clearResults();
@@ -134,7 +132,7 @@ function selectFiles(selected) {
 }
 
 async function importFiles() {
-  if (spotifyBusy || pending) return;
+  if (exportPending || pending) return;
   error();
   clearResults();
   show("settings", false);
@@ -184,9 +182,9 @@ const timeline = el("report-timeline");
 const descriptions = {
   washout: "Establishes prior listening history. Incomplete years are also excluded from model fitting.",
   training: "Complete years used to learn how your listening changes after you discover a track.",
-  validation: "The most recent complete year before reporting, held out to check model performance.",
+  validation: "The most recent complete year available outside washout and reporting, held out to check model performance.",
   reporting: "The selected year you’re generating a listening report for.",
-  unused: "Complete years after the reporting year, outside this report’s model window.",
+  unused: "Complete years outside the training, validation, and reporting windows.",
 };
 const timelineLegend = el("timeline-legend");
 const bindCategoryTooltip = createHoverTooltip(timelineLegend.parentElement);
@@ -227,18 +225,18 @@ function renderTimeline() {
     item.dataset.role = role;
     item.dataset.year = year;
     item.textContent = year;
-    item.title = `${year} · ${labels[role]}${complete ? "" : " (incomplete coverage)"}`;
+    item.title = `${year}, ${labels[role]}${complete ? "" : " (incomplete coverage)"}`;
     item.setAttribute("aria-label", item.title);
     return item;
   }));
   updateTimelineDensity();
   set("timeline-note", plan.personalized ? "Incomplete years are excluded."
-    : fullYears.length ? "Linear estimates. Personalized normalization requires four full years through the selected year."
+    : fullYears.length ? "Linear estimates. Personalized normalization requires four full years in the export."
       : "No full years in this export. The latest partial year is available as a linear preview.");
 }
 
 async function generate() {
-  if (!ready || spotifyBusy || pending) return;
+  if (!ready || exportPending || pending) return;
   error();
   clearResults();
   set("stage", "Preparing the selected year");
@@ -259,20 +257,17 @@ function fieldCell(row, value) {
   row.append(cell);
 }
 
-function renderResult(value, session = null) {
+function renderResult(value) {
   result = value;
   const raw = !value.tracks.length;
   const linear = value.validationStatus === "linear";
   const tracks = raw ? value.rawTracks : value.tracks;
-  const status = { validated: "Validated", provisional: "Provisional", insufficient: "Insufficient history", linear: "Linear estimates" }[value.validationStatus];
   set("results-title", `${value.reportingYear} Listening Report`);
-  set("model-summary", `Observed through ${value.observedThrough || date(value.observationCutoff)}. Discovery cutoff ${value.discoveryCutoffLabel}`);
-  set("validation-status", status);
-  el("validation-status").dataset.status = value.validationStatus;
+  set("model-summary", `Observed through ${value.observedThrough || date(value.observationCutoff)}${linear ? ". Uses linear estimates" : ""}.`);
   set("ranking-title", raw ? "Calendar-year ranking" : linear ? `Top ${tracks.length} by linear estimate` : `Normalized top ${tracks.length}`);
-  set("normalized-col", linear ? "Linear first-year estimate" : "First-year estimate");
+  set("normalized-col", linear ? "Linear estimate" : "Normalized plays");
   set("ranking-description", raw ? "Ranked by actual plays in the selected calendar year."
-    : "Ranked by estimated first-year plays. The observed column shows qualifying plays recorded so far.");
+    : "Previously discovered tracks keep their observed plays. Tracks first discovered this year are estimated over their first 365 days.");
   el("warnings").replaceChildren(...value.warnings.map((message) => {
     const item = document.createElement("li");
     item.textContent = message;
@@ -280,7 +275,7 @@ function renderResult(value, session = null) {
   }));
   show("normalized-col", !raw);
   show("explore-col", Boolean(value.visualizations));
-  set("observed-col", raw ? "Calendar-year plays" : "Observed first-year plays");
+  set("observed-col", "Observed plays");
   el("ranking").replaceChildren(...tracks.map((track) => {
     const row = document.createElement("tr");
     fieldCell(row, track.normalized_rank ?? track.rank);
@@ -311,25 +306,7 @@ function renderResult(value, session = null) {
   show("reset");
   show("uris", !raw && orderedUris(value).length > 0);
   el("csv").disabled = !tracks.length;
-  show("connect", spotifyEnabled && !raw && !linear && Boolean(orderedUris(value).length) && !session?.accessToken && !session?.phase);
-  renderPlaylist(session);
-}
-
-function renderPlaylist(session) {
-  const safeToRetry = !["creating", "inserting", "complete"].includes(session?.phase);
-  show("playlist", Boolean(session?.accessToken || session?.playlistId || session?.phase));
-  if (!session) return;
-  const count = orderedUris(session.result).length;
-  const omitted = session.result.tracks.length - count;
-  set("playlist-summary", `${count} tracks from the ${session.result.reportingYear} annual normalized ranking, observed through ${session.result.observedThrough || date(session.result.observationCutoff)}. ${omitted ? `${omitted} ranked tracks lack a unique usable Spotify URI. ` : ""}${session.result.validationStatus === "provisional" ? "These rankings are provisional." : ""}`);
-  el("playlist-name").value ||= `Normalized 100 - ${session.result.reportingYear}`;
-  el("playlist-name").disabled = Boolean(session.playlistId || !safeToRetry);
-  el("create").disabled = !session.accessToken || !safeToRetry;
-  show("connect", spotifyEnabled && !session.accessToken && safeToRetry && count > 0);
-  if (session.phase === "complete") set("playlist-status", `Spotify accepted ${count} tracks. Availability can vary by market.`);
-  if (session.phase === "creating" || session.phase === "inserting") set("playlist-status", "Spotify’s last response was interrupted. Check your Spotify library before starting another playlist.");
-  show("playlist-link", Boolean(session.playlistId));
-  if (session.playlistId) el("playlist-link").href = `https://open.spotify.com/playlist/${session.playlistId}`;
+  show("export-spotify", orderedUris(value).length > 0);
 }
 
 function csvValue(value) {
@@ -354,7 +331,7 @@ el("files").addEventListener("change", (event) => {
 });
 for (const type of ["dragenter", "dragover"]) el("drop").addEventListener(type, (event) => {
   event.preventDefault();
-  if (!pending && !spotifyBusy) el("drop").classList.add("active");
+  if (!pending && !exportPending) el("drop").classList.add("active");
 });
 for (const type of ["dragleave", "drop"]) el("drop").addEventListener(type, (event) => {
   event.preventDefault();
@@ -379,8 +356,6 @@ el("reset").addEventListener("click", () => {
   error();
   show("settings", false);
   busy(false);
-  set("playlist-status", "");
-  el("playlist-name").value = "";
   renderFiles();
   el("files").focus();
 });
@@ -395,36 +370,32 @@ el("csv").addEventListener("click", () => {
   download(`${rankingType}-${result.reportingYear}.csv`, csv, "text/csv;charset=utf-8");
 });
 el("uris").addEventListener("click", () => download(`normalized-${result.reportingYear}-uris.txt`, orderedUris(result).join("\n") + "\n", "text/plain"));
-el("connect").addEventListener("click", async () => {
-  el("connect").disabled = true;
+el("download-report").addEventListener("click", () => window.print());
+
+el("export-spotify").addEventListener("click", () => {
+  if (exportPending || el("export-dialog").open) return;
+  const urls = orderedUris(result).map(spotifyTrackUrl);
+  el("export-links").value = urls.join("\n");
+  show("export-links", false);
+  set("export-status", "");
+  set("export-disclosure", `You’ll give Soundiiz ${urls.length} Spotify track ${urls.length === 1 ? "link" : "links"} in rank order. The links identify the tracks. AppMogged includes no play counts, dates, listening history, or Spotify account information. Soundiiz will ask you to connect Spotify separately.`);
+  el("export-dialog").showModal();
+});
+el("export-cancel").addEventListener("click", () => el("export-dialog").close());
+el("export-continue").addEventListener("click", async () => {
+  if (exportPending) return;
+  exportPending = true;
+  el("export-continue").disabled = true;
   try {
-    window.location.assign(await startAuthorization(result));
+    await navigator.clipboard.writeText(el("export-links").value);
+    set("export-status", "Track links copied.");
+    window.open("https://soundiiz.com/tutorial/import-text-to-spotify", "_blank", "noopener,noreferrer");
   } catch {
-    error("Could not prepare the Spotify sign-in. Check that this tab has session storage enabled.");
-    el("connect").disabled = false;
-  }
-});
-el("create").addEventListener("click", async () => {
-  spotifyBusy = true;
-  el("create").disabled = true;
-  el("reset").disabled = true;
-  set("playlist-status", "Creating the private playlist in Spotify…");
-  try {
-    renderPlaylist(await createPlaylist(el("playlist-name").value));
-  } catch (exception) {
-    renderPlaylist(loadSession());
-    set("playlist-status", exception.message);
+    show("export-links");
+    el("export-links").select();
+    set("export-status", "Copy the selected links, then open Soundiiz using the link below.");
   } finally {
-    spotifyBusy = false;
-    el("reset").disabled = false;
+    el("export-continue").disabled = false;
+    exportPending = false;
   }
 });
-try {
-  const session = loadSession();
-  if (session?.result) {
-    renderResult(session.result, session);
-    if (session.notice) error(session.notice);
-  }
-} catch {
-  error("This browser could not restore a saved session.");
-}

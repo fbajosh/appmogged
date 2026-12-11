@@ -22,7 +22,7 @@
   <main class="frame" id="main-content">
     <div class="setup-grid">
       <section class="hero" aria-labelledby="hero-title">
-        <h1 id="hero-title">Spotify<br>Normalizer</h1>
+        <h1 id="hero-title"><span data-static="Spotify">Spotify</span><br><span data-static="Normalizer">Normalizer</span></h1>
         <p>Discovered a new track late in the year that you love, but it didn't make your Top 100? But some song you barely listen to now did? That's because Top 100 plays in a year heavily favors songs discovered earlier in the year.</p>
         <p>The Normalizer looks at your listening habits, and it projects where every song you listened to this year would be on your Top 100 if you had been listening to it since the beginning of the year.</p>
       </section>
@@ -82,7 +82,7 @@
     <section class="report" id="results" hidden>
       <div class="report-heading">
         <div><h2 id="results-title" tabindex="-1"></h2><p class="muted" id="model-summary"></p></div>
-        <span class="tag" id="validation-status"></span>
+        <button class="button button--ghost" id="download-report" type="button">Download charts as PDF</button>
       </div>
       <ul class="notice" id="warnings"></ul>
       <div class="metrics" id="report-metrics"></div>
@@ -107,7 +107,7 @@
             <div class="actions">
               <button class="button button--secondary" id="csv" type="button">Download CSV</button>
               <button class="button button--ghost" id="uris" type="button">Download track URIs</button>
-              <button class="button button--primary" id="connect" type="button" hidden>Connect Spotify</button>
+              <button class="button button--primary" id="export-spotify" type="button" hidden>Export to Spotify</button>
             </div>
           </div>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Ranked tracks">
@@ -118,26 +118,48 @@
           </div>
         </div>
       </section>
+      <dialog class="track-explorer playlist-export" id="export-dialog" aria-labelledby="export-title">
+        <header><h3 id="export-title">Export to Spotify through Soundiiz</h3></header>
+        <div>
+          <p id="export-disclosure"></p>
+          <p>In Soundiiz, choose Import Playlist, then From Plain Text. Paste the links, review the tracks, and choose Spotify as the destination.</p>
+          <p><a href="https://soundiiz.com/terms" target="_blank" rel="noopener noreferrer">Soundiiz Terms and Privacy Policy</a>. <a href="https://soundiiz.com/tutorial/import-text-to-spotify" target="_blank" rel="noopener noreferrer">Open Soundiiz</a></p>
+          <textarea id="export-links" readonly hidden aria-label="Spotify track links"></textarea>
+          <p id="export-status" role="status"></p>
+          <div class="actions">
+            <button class="button button--ghost" id="export-cancel" type="button" autofocus>Close</button>
+            <button class="button button--primary" id="export-continue" type="button">Copy links and open Soundiiz</button>
+          </div>
+        </div>
+      </dialog>
       <section class="report-section" id="rank-comparison" aria-labelledby="flow-title" hidden>
         <h3 id="flow-title">How the rankings changed</h3>
         <div class="panel" id="flow-panel">
           <div class="flow-intro">
-            <p class="muted">A change can come from extra listening after November 15, normalization, or which tracks qualify for the discovery cohort. Hover over a row to learn more about it, and click on a row to see additional charts for that track.</p>
+            <p class="muted">A change can come from extra listening after November 15, normalization, or the boost applied to tracks first discovered during the reporting year. Hover over a row to learn more about it, and click on a row to see additional charts for that track.</p>
             <button class="button button--secondary" id="flow-expand" type="button" aria-haspopup="dialog" aria-controls="flow-dialog" hidden>Expand chart</button>
           </div>
           <div id="flow-content" class="flow-content">
             <div class="flow-controls">
               <div class="field">
                 <label for="flow-actual">Actual trackplays</label>
-                <select id="flow-actual"></select>
+                <select id="flow-actual" aria-label="Actual ranking date"></select>
                 <p class="muted" id="flow-actual-status"></p>
                 <label class="flow-filter"><input id="flow-actual-outside" type="checkbox" aria-label="Show tracks outside the actual top 100" aria-controls="flow-chart" checked> Show tracks outside top 100</label>
+                <select class="flow-filter-select" id="flow-actual-filter" aria-label="Actual ranking population">
+                  <option value="show">Show unranked</option>
+                  <option value="hide">Top 100 only</option>
+                </select>
               </div>
               <div class="field">
                 <label for="flow-normalized">Normalized trackplays</label>
-                <select id="flow-normalized"></select>
+                <select id="flow-normalized" aria-label="Normalized ranking date"></select>
                 <p class="muted" id="flow-normalized-status"></p>
                 <label class="flow-filter"><input id="flow-normalized-outside" type="checkbox" aria-label="Show tracks outside the normalized top 100" aria-controls="flow-chart" checked> Show tracks outside top 100</label>
+                <select class="flow-filter-select" id="flow-normalized-filter" aria-label="Normalized ranking population">
+                  <option value="show">Show unranked</option>
+                  <option value="hide">Top 100 only</option>
+                </select>
               </div>
             </div>
             <dl class="data-details flow-metrics" id="flow-metrics" aria-live="polite"></dl>
@@ -154,14 +176,20 @@
             <h3 id="flow-dialog-title">How the rankings changed</h3>
             <div class="flow-dialog-actions">
               <button class="button button--ghost" id="flow-explore" type="button" hidden>Explore track</button>
-              <button class="button button--ghost" id="flow-close" type="button" autofocus>Close expanded view</button>
+              <button class="button button--ghost" id="flow-close" type="button" autofocus>Back to report</button>
             </div>
           </header>
         </dialog>
-        <article class="panel chart-panel rank-scatter-panel" id="rank-scatter-panel" hidden>
-          <h4>Actual vs. normalized rank</h4>
-          <div id="rank-scatter"></div>
-        </article>
+        <div class="chart-grid rank-scatter-panel" id="rank-scatter-panel" hidden>
+          <article class="panel chart-panel">
+            <h4>Actual vs. normalized rank</h4>
+            <div id="rank-scatter"></div>
+          </article>
+          <article class="panel chart-panel">
+            <h4>How far tracks moved</h4>
+            <div id="rank-movement"></div>
+          </article>
+        </div>
       </section>
       <section class="report-section" id="advanced-activity" aria-labelledby="advanced-activity-title" hidden>
         <h3 id="advanced-activity-title">Advanced activity</h3>
@@ -186,17 +214,8 @@
       <header><h3 id="track-explorer-title">Track listening history</h3><button class="button button--ghost" type="button" autofocus>Close</button></header>
       <div id="track-explorer-content"></div>
     </dialog>
-    <section class="panel" id="playlist" hidden>
-      <h2>Private Spotify playlist</h2>
-      <p id="playlist-summary"></p>
-      <div class="actions actions--end">
-        <div class="field"><label for="playlist-name">Playlist name</label><input id="playlist-name" maxlength="100"></div>
-        <button class="button button--primary" id="create" type="button">Create private playlist</button>
-      </div>
-      <p id="playlist-status" role="status"></p>
-      <a id="playlist-link" target="_blank" rel="noopener noreferrer" hidden>Open playlist in Spotify</a>
-    </section>
-    <footer class="page-footer">
+  </main>
+  <footer class="page-footer"><div class="frame">
       <div class="footer-actions">
         <button type="button" id="privacy-toggle" aria-expanded="false" aria-controls="footer-privacy">Privacy</button>
         <button type="button" id="terms-toggle" aria-expanded="false" aria-controls="footer-terms">Terms</button>
@@ -204,7 +223,7 @@
         <a href="https://github.com/fbajosh/spotify-normalizer">Github</a>
       </div>
       <section id="footer-privacy" aria-labelledby="privacy-toggle" hidden>
-        <p>Your listening history and fitted model stay in this browser. If you connect Spotify, Spotify receives the authorization request, approved playlist name, and track IDs. This tab temporarily stores the report so you can return from sign-in. Use Reset report to clear app data and <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Spotify’s app settings</a> to revoke access.</p>
+        <p>Your listening history and fitted model stay in this browser. If you export a playlist, you can copy the ranked Spotify track links and paste them into Soundiiz. Soundiiz handles the transfer to Spotify.</p>
         <p>AppMogged is independent of Spotify.</p>
       </section>
       <section id="footer-terms" aria-labelledby="terms-toggle" hidden>
@@ -216,7 +235,6 @@
         <p>The report uses the Lorenz curve and Gini coefficient, Spearman and Kendall rank correlations, and Tukey’s boxplot convention.</p>
         <p>Spotify and the Spotify logo are trademarks of Spotify AB. Spotify and its licensors own the applicable copyrights in the Spotify service and materials.</p>
       </section>
-    </footer>
-  </main>
+  </div></footer>
 </body>
 </html>

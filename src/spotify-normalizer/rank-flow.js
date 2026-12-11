@@ -1,6 +1,6 @@
 import { trackTitle } from "./spotify.js";
 import { renderChart } from "./analytics-charts.js";
-import { rankScatter } from "./analytics-priority-two.js";
+import { rankMovement, rankScatter } from "./analytics-priority-two.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
@@ -53,7 +53,7 @@ function renderDetails(node, link) {
   const track = link.b ?? link.a;
   const title = element("h5");
   title.append(trackTitle(track.track || "Unknown track", track.spotifyUri));
-  if (track.artist) title.append(` · ${track.artist}`);
+  if (track.artist) title.append(`, ${track.artist}`);
   const details = element("dl", "data-details");
   appendDetail(details, "Discovery date", track.discovery?.slice(0, 10) ?? "—");
   appendDetail(details, "Actual rank", link.a ? `#${link.a.rank}` : link.leftState ?? "Unranked");
@@ -61,7 +61,7 @@ function renderDetails(node, link) {
   appendDetail(details, "Rank change", link.delta == null ? categories[link.category]
     : link.delta === 0 ? "Unchanged" : `${link.delta > 0 ? "+" : "−"}${fmt(Math.abs(link.delta))} places`);
   appendDetail(details, "Actual trackplays", fmt(link.a?.score));
-  appendDetail(details, "Estimated first-year plays", fmt(link.b?.score));
+  appendDetail(details, "Normalized plays", fmt(link.b?.score));
   appendDetail(details, "Normalization multiplier", link.b?.multiplier == null ? "—" : `${fmt(link.b.multiplier)}×`);
   appendDetail(details, "Normalized eligibility", link.rightState ?? "—");
   node.replaceChildren(title, details);
@@ -71,7 +71,7 @@ function cutoffLabel(dataset, early) {
   const day = dataset.target.slice(8, 10).replace(/^0/, "");
   const date = new Intl.DateTimeFormat(undefined, { month: "long", timeZone: "UTC" })
     .format(new Date(dataset.target + "T12:00:00Z")) + " " + day;
-  return (early ? `Through ${date}` : `Full year · ${date}`) + (dataset.incomplete ? " · partial export" : "");
+  return (early ? `Through ${date}` : `Full year through ${date}`) + (dataset.incomplete ? " (partial export)" : "");
 }
 
 function flowDescription(dataset) {
@@ -109,6 +109,7 @@ export function renderRankFlow(result, openTrack) {
   const chart = document.getElementById("flow-chart");
   const scatterPanel = document.getElementById("rank-scatter-panel");
   const scatterHost = document.getElementById("rank-scatter");
+  const movementHost = document.getElementById("rank-movement");
   scatterPanel.hidden = true;
   scatterPanel.querySelector("h4").textContent = linear ? "Actual vs. linear estimate rank" : "Actual vs. normalized rank";
   let scatterKey;
@@ -119,7 +120,9 @@ export function renderRankFlow(result, openTrack) {
     if (!scatterInput || !scatterReady) return;
     clearScatter?.();
     const [links, totals, actualKey, normalizedKey] = scatterInput;
-    clearScatter = renderChart(scatterHost, rankScatter(links, totals, actualKey, normalizedKey, linear), openTrack);
+    const disposeRanks = renderChart(scatterHost, rankScatter(links, totals, actualKey, normalizedKey, linear), openTrack);
+    const disposeMovement = renderChart(movementHost, rankMovement(links));
+    clearScatter = () => { disposeRanks(); disposeMovement(); };
   }
   const observer = new IntersectionObserver((entries) => {
     if (entries.some((entry) => entry.isIntersecting)) {
@@ -129,10 +132,18 @@ export function renderRankFlow(result, openTrack) {
     }
   }, { rootMargin: "200px" });
   observer.observe(scatterPanel);
+  window.addEventListener("beforeprint", preparePrint);
+  function preparePrint() {
+    if (scatterReady) return;
+    scatterReady = true;
+    drawScatter();
+  }
   disposeScatter = () => {
     observer.disconnect();
+    window.removeEventListener("beforeprint", preparePrint);
     clearScatter?.();
     scatterHost.replaceChildren();
+    movementHost.replaceChildren();
   };
   const explore = document.getElementById("flow-explore");
   let selected;
@@ -159,7 +170,17 @@ export function renderRankFlow(result, openTrack) {
     chart.scrollTop = inlineScroll;
   };
 
+  for (const [side, checkbox] of [["actual", actualOutside], ["normalized", normOutside]]) {
+    const select = document.getElementById(`flow-${side}-filter`);
+    select.onchange = () => {
+      checkbox.checked = select.value === "show";
+      draw();
+    };
+  }
+
   function draw() {
+    document.getElementById("flow-actual-filter").value = actualOutside.checked ? "show" : "hide";
+    document.getElementById("flow-normalized-filter").value = normOutside.checked ? "show" : "hide";
     const actual = datasets[actualSelect.value];
     const normalized = datasets[normSelect.value];
     document.getElementById("flow-actual-status").textContent = flowDescription(actual);
@@ -260,7 +281,7 @@ export function renderRankFlow(result, openTrack) {
     }
     function addTracks(list, set) {
       for (const item of set.tracks) {
-        const name = [item.track || "Unknown track", item.artist].filter(Boolean).join(" · ");
+        const name = [item.track || "Unknown track", item.artist].filter(Boolean).join(", ");
         const track = element("div", "flow-track");
         const button = element("button", "flow-select");
         const label = element("span", "flow-name");
@@ -270,7 +291,7 @@ export function renderRankFlow(result, openTrack) {
         track.classList.toggle("flow-tick", item.rank === 1 || item.rank % 10 === 0);
         button.append(element("span", "flow-rank", item.rank));
         label.append(trackTitle(item.track || "Unknown track", item.spotifyUri));
-        if (item.artist) label.append(` · ${item.artist}`);
+        if (item.artist) label.append(`, ${item.artist}`);
         track.append(button, label);
         bind(track, item.id, button);
         list.append(track);

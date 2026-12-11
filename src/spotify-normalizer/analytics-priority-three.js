@@ -16,7 +16,7 @@ function artistLoyalty(data, controls) {
   ) : ranked.slice(0, limit);
   const rows = displayed.map(([artist, plays, duration, tracks, days]) => ({
     x: tracks, y: plays, size: days, group: "Artists",
-    hint: `${artist} · ${formatted(plays)} trackplays · ${formatted(tracks)} distinct tracks · ${formatted(days)} active days · ${hours(duration)}`,
+    hint: `${artist}, ${formatted(plays)} trackplays, ${formatted(tracks)} distinct tracks, ${formatted(days)} active days, ${hours(duration)}`,
     cells: [artist, plays, tracks, days, hours(duration)],
   }));
   return {
@@ -50,21 +50,21 @@ function rotationTransitions(data, controls) {
   const positions = [];
   const points = [];
   for (const [period, bucket] of periods) {
-    const label = period + (bucket.incomplete || bucket.months < expected ? "†" : "");
+    const label = period + (bucket.incomplete || bucket.months < expected ? "ᴬ" : "");
     const x = positions.push(label) - 1;
     if (!bucket.observed && !bucket.counts.some(Boolean)) {
       skipped = true;
       continue;
     }
     bucket.counts.forEach((value, i) => points.push({ x, y: value, group: groups[i], breakBefore: skipped,
-      hint: `${label} · ${groups[i]} · ${formatted(value)} tracks`, cells: [label, groups[i], value] }));
+      hint: `${label}, ${groups[i]}, ${formatted(value)} tracks`, cells: [label, groups[i], value] }));
     skipped = false;
   }
   return {
     kind: "line", xDomain: [0, Math.max(1, positions.length - 1)], xTick: (value) => positions[Math.round(value)] ?? "",
     xLabel: "Listening period", yLabel: "Track transitions", data: points, headers: ["Period", "Transition", "Tracks"],
     forceFallback: points.some((point) => point.breakBefore),
-    note: "† Incomplete period. A track can enter dormancy and return more than once. Gaps in the export don’t count as observed silence.",
+    note: "A. Incomplete period. A track can enter dormancy and return more than once. Gaps in the export don’t count as observed silence.",
   };
 }
 
@@ -88,10 +88,10 @@ function secondPlay(data, controls) {
       const start = index * width, finish = Math.min(YEAR_DAYS, (index + 1) * width);
       const period = `${start}–${finish}`;
       return { x: (start + finish) / 2, y: value, binStart: start, binEnd: finish, group: "Second plays",
-        hint: `${period} days · ${formatted(value)} tracks`, cells: [period, value] };
+        hint: `${period} days, ${formatted(value)} tracks`, cells: [period, value] };
     }) : [],
     forceFallback: !observed.length,
-    note: n ? `${formatted(n)} completed lifecycles · Within 24 hours ${share(1)} · Within 7 days ${share(7)} · Within 30 days ${share(30)} · No second play in year one ${percent((n - observed.length) / n)}.${median == null ? "" : ` Median among tracks with a second play: ${formatted(median)} days.`}` : "",
+    note: n ? `${formatted(n)} completed lifecycles, Within 24 hours ${share(1)}, Within 7 days ${share(7)}, Within 30 days ${share(30)}, No second play in year one ${percent((n - observed.length) / n)}.${median == null ? "" : ` Median among tracks with a second play: ${formatted(median)} days.`}` : "",
     empty: "This cohort has no completed first-year histories.",
   };
 }
@@ -103,7 +103,7 @@ export function persistenceSeries(tracks, group) {
   return Array.from({ length: YEAR_DAYS + 1 }, (_, age) => {
     while (first < spans.length && spans[first] < age) first++;
     const fraction = (spans.length - first) / spans.length;
-    return { x: age, y: fraction, group, hint: `${group} · day ${age} · ${percent(fraction)} · ${formatted(spans.length - first)} of ${formatted(spans.length)} tracks`,
+    return { x: age, y: fraction, group, hint: `${group}, day ${age}, ${percent(fraction)}, ${formatted(spans.length - first)} of ${formatted(spans.length)} tracks`,
       cells: [age, group, percent(fraction)] };
   });
 }
@@ -135,11 +135,11 @@ export function uncertainty(result, controls) {
     age: (a, b) => a.track_age_days - b.track_age_days || a.normalized_rank - b.normalized_rank,
   };
   const data = rows.toSorted(sort[controls.sort]).map((row) => {
-    const label = [row.track || "Unknown track", row.artist].filter(Boolean).join(" · ");
+    const label = [row.track || "Unknown track", row.artist].filter(Boolean).join(", ");
     const low = row.lower_trackplays, high = row.upper_trackplays;
     const estimate = row.projected_first_year_trackplays, observed = row.observed_first_year_trackplays;
-    return { id: row.canonical_track_id, label, rank: row.normalized_rank, low, high, estimate, observed,
-      hint: `#${row.normalized_rank} ${label} · ${formatted(observed)} observed · ${formatted(estimate)} estimated · interval ${formatted(low)}–${formatted(high)} · ${formatted(row.track_age_days)} days observed`,
+    return { id: row.canonical_track_id, label, rank: row.normalized_rank, low, high, estimate, observed, age: row.track_age_days,
+      hint: `#${row.normalized_rank} ${label}, ${formatted(observed)} observed, ${formatted(estimate)} estimated, interval ${formatted(low)}–${formatted(high)}, ${formatted(row.track_age_days)} days observed`,
       cells: [label, row.normalized_rank, observed, formatted(estimate), formatted(low), formatted(high), formatted(row.track_age_days)] };
   });
   const confidence = result.validation?.intervalTarget;
@@ -149,6 +149,24 @@ export function uncertainty(result, controls) {
     note: `${confidence == null ? "Calibrated" : `${percent(confidence)} nominal`} prediction intervals. The circle marks the estimate and the vertical tick marks observed plays.`,
     empty: "There are no calibrated prediction intervals for projected tracks in this ranking.",
   };
+}
+
+function uncertaintyByAge(result) {
+  const intervals = uncertainty(result, { sort: "rank" }).data;
+  const points = intervals.map((interval) => {
+    const x = interval.age;
+    const y = 100 * (interval.high - interval.low) / interval.estimate;
+    return {
+      id: interval.id, x, y, group: "Projected tracks",
+      hint: `${interval.label}: ${formatted(x)} days observed, interval width ${formatted(y)}% of estimate`,
+      cells: [interval.label, formatted(x), formatted(interval.estimate), `${formatted(y)}%`],
+    };
+  });
+  return { kind: "scatter", data: points,
+    xLabel: "Days observed", yLabel: "Interval width as % of estimate",
+    yTick: (value) => `${formatted(value)}%`,
+    headers: ["Track", "Days observed", "Estimated plays", "Relative interval width"],
+    empty: "There are no calibrated prediction intervals for projected tracks in this ranking." };
 }
 
 export function exploratoryCards(data, result, openTrack) {
@@ -180,6 +198,8 @@ export function exploratoryCards(data, result, openTrack) {
       ["Prediction uncertainty", "See the range of first-year plays estimated for tracks in the normalized top 100.", {
         sort: ["Sort by", [["rank", "Normalized rank"], ["width", "Widest interval"], ["relative", "Widest relative interval"], ["age", "Least time observed"]]],
       }, (controls) => uncertainty(result, controls), openTrack],
+      ["How observation time affects uncertainty", "Compare the width of each prediction interval with its estimated play count. Larger percentages mean more uncertainty.", {},
+        () => uncertaintyByAge(result), openTrack],
     ],
   };
 }

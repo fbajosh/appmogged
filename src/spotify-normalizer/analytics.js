@@ -5,7 +5,7 @@ import { exploratoryCards } from "./analytics-priority-three.js";
 const MAX_POINTS = 1600;
 const TOP = 100;
 const hours = (ms) => `${formatted(ms / 3600000)} h`;
-const trackName = (p) => [p.track || "Unknown track", p.artist].filter(Boolean).join(" · ");
+const trackName = (p) => [p.track || "Unknown track", p.artist].filter(Boolean).join(", ");
 const percent = (p) => `${formatted(p)}%`;
 const yearOf = (p) => p.discovery.slice(0, 4);
 const logTick = (value) => formatted(Math.expm1(value));
@@ -54,7 +54,7 @@ function pointSpec(settings, rows) {
 }
 
 function discoveryBias(data, controls) {
-  const rows = data.bias[controls.cutoff].filter((p) => controls.population === "all" || p.rank <= TOP);
+  const rows = data.bias[controls.cutoff].filter((p) => controls.population === "all" || (controls.population === "sixDays" ? p.days >= 6 : p.rank <= TOP));
   const multiplier = controls.measure === "multiplier";
   const points = rows.filter((p) => !multiplier || Number.isFinite(p.multiplier)).map((p) => {
     const remaining = Math.max(0, p.estimate - p.observed);
@@ -62,7 +62,7 @@ function discoveryBias(data, controls) {
     return { id: p.id, rank: p.rank, cutoff: controls.cutoff, x: Date.parse(p.discovery),
       y: multiplier ? p.multiplier : remaining, size: p.observed,
       group: p.rank <= TOP ? "Top 100" : "Other discoveries",
-      hint: `${label} · ${p.discovery} · ${formatted(p.age)} days observed · ${formatted(p.observed)} observed · ${formatted(p.estimate)} estimated · +${formatted(remaining)} remaining · ${formatted(p.multiplier)}× · rank ${p.rank}`,
+      hint: `${label}, ${p.discovery}, ${formatted(p.age)} days observed, ${formatted(p.observed)} observed, ${formatted(p.estimate)} estimated, +${formatted(remaining)} remaining, ${formatted(p.multiplier)}×, rank ${p.rank}`,
       cells: [label, p.discovery, formatted(p.age), p.observed, formatted(p.estimate), formatted(remaining), `${formatted(p.multiplier)}×`, p.rank] };
   });
   const dateTick = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
@@ -80,6 +80,7 @@ export function interestChart(data, controls) {
   const scale = axisScale(controls.scale);
   let population = scopeYear(data.historical, controls.year);
   if (controls.population === "top") population = topTracks(population, (p) => p.plays);
+  if (controls.population === "sixDays") population = population.filter((p) => p.days >= 6);
   const initial = median(population.map((p) => p.initial[index]));
   const later = median(population.map((p) => p.plays - p.initial[index]));
   const points = population.map((p) => {
@@ -87,7 +88,7 @@ export function interestChart(data, controls) {
     const group = a > initial ? b > later ? "Lasting favorites" : "Short-lived obsessions"
       : b > later ? "Slow burns" : "Passing interests";
     return { id: p.id, x: scale(a), y: scale(b), group,
-      hint: `${trackName(p)} · ${p.discovery} · ${a} initial · ${b} later · ${p.plays} total · ${p.days} active days · ${group}`,
+      hint: `${trackName(p)}, ${p.discovery}, ${a} initial, ${b} later, ${p.plays} total, ${p.days} active days, ${group}`,
       cells: [trackName(p), p.discovery, a, b, p.plays, p.days, group] };
   });
   const uninformative = new Set(points.map((p) => p.group)).size < 4;
@@ -105,13 +106,14 @@ function intensityChart(data, controls, reportingYear) {
   const scale = axisScale(controls.scale);
   let population = scopeYear(historical ? data.historical : data.calendar, controls.year);
   if (controls.population === "top") population = topTracks(population, (p) => p.plays);
+  if (controls.population === "sixDays") population = population.filter((p) => p.days >= 6);
   const rows = population.map((p) => {
     const average = p.plays / p.days;
     const year = yearOf(p);
     const group = year === String(reportingYear) ? `Discovered in ${reportingYear}`
       : year >= String(reportingYear - 2) ? "Discovered 1–2 years earlier" : "Discovered 3+ years earlier";
     return { id: p.id, x: scale(p.days), y: scale(average), size: p.plays, group,
-      hint: `${trackName(p)} · ${p.plays} trackplays · ${p.days} active days · ${formatted(average)} plays per active day · ${p.first} to ${p.last} · ${group}`,
+      hint: `${trackName(p)}, ${p.plays} trackplays, ${p.days} active days, ${formatted(average)} plays per active day, ${p.first} to ${p.last}, ${group}`,
       cells: [trackName(p), p.plays, p.days, formatted(average), p.first, p.last, group] };
   });
   const logged = controls.scale === "log";
@@ -123,8 +125,8 @@ function intensityChart(data, controls, reportingYear) {
 
 function retentionChart(data, controls) {
   const title = COUNT_FORMAT[Number(controls.metric)];
-  const cohortLabel = (year) => year <= data.firstObservedThrough ? `${year}*` : String(year);
-  const yearLabel = (year) => data.completeYears.includes(year) ? String(year) : `${year}†`;
+  const cohortLabel = (year) => year <= data.firstObservedThrough ? `${year}ᴬ` : String(year);
+  const yearLabel = (year) => data.completeYears.includes(year) ? String(year) : `${year}ᴮ`;
   const ageAxis = controls.axis === "age";
   const observed = new Set(data.months.filter((m) => m.activity).map((m) => Number(m.month.slice(0, 4))));
   const population = data.retention[Number(controls.population)];
@@ -134,14 +136,14 @@ function retentionChart(data, controls) {
     const label = [percent(rate), formatted(p.plays), hours(p.duration)][Number(controls.metric)];
     const completeness = data.completeYears.includes(p.listening) ? "Complete" : "Incomplete";
     const x = ageAxis ? String(p.listening - p.discovery) : yearLabel(p.listening);
-    return { x, y: cohortLabel(p.discovery), value, hint: `${cohortLabel(p.discovery)} → ${p.listening} · ${p.played} of ${p.size} tracks · ${percent(rate)} · ${p.plays} trackplays · ${hours(p.duration)} · ${completeness}`,
+    return { x, y: cohortLabel(p.discovery), value, hint: `${cohortLabel(p.discovery)} → ${p.listening}, ${p.played} of ${p.size} tracks, ${percent(rate)}, ${p.plays} trackplays, ${hours(p.duration)}, ${completeness}`,
       cells: [cohortLabel(p.discovery), p.listening, p.size, p.played, percent(rate), p.plays, hours(p.duration), completeness, label] };
   });
   const columns = ageAxis ? data.years.map((_, i) => String(i)) : data.years.map(yearLabel);
   return { kind: "heatmap", data: rows, columns,
     cohorts: [...new Set(population.map((p) => cohortLabel(p.discovery)))],
     xLabel: ageAxis ? "Years since discovery" : "Listening year", yLabel: "Discovery year", unit: title,
-    note: "* First observed in the available history. † Incomplete listening year. An empty cell means the period was unavailable.",
+    note: "A. First observed in the available history. B. Incomplete listening year. An empty cell means the period was unavailable.",
     headers: ["Cohort", "Listening year", "Cohort size", "Played", "Retention", "Trackplays", "Duration", "Coverage", title] };
 }
 
@@ -166,7 +168,7 @@ export function libraryEvolution(data, controls) {
   }
   const periodMonths = { month: 1, quarter: 3, year: 12 }[controls.granularity];
   let max = 1;
-  const position = (period, bucket) => period + (bucket.incomplete || bucket.months < periodMonths ? "†" : "");
+  const position = (period, bucket) => period + (bucket.incomplete || bucket.months < periodMonths ? "ᴬ" : "");
   const rows = [...periods].flatMap(([period, bucket]) => {
     const { values } = bucket;
     if (!bucket.recorded) return [];
@@ -178,7 +180,7 @@ export function libraryEvolution(data, controls) {
     return values.map(([plays, ms], i) => {
       const share = total ? 100 * sums[i] / total : 0;
       const group = AGE_SERIES[i];
-      return { x, group, y: relative ? share : sums[i], hint: `${x} · ${group} · ${plays} trackplays · ${hours(ms)} · ${percent(share)}`,
+      return { x, group, y: relative ? share : sums[i], hint: `${x}, ${group}, ${plays} trackplays, ${hours(ms)}, ${percent(share)}`,
         cells: [x, group, plays, hours(ms), percent(share)] };
     });
   });
@@ -186,22 +188,28 @@ export function libraryEvolution(data, controls) {
     yLabel: relative ? "Share of listening" : duration ? "Listening hours" : "Trackplays",
     xTick: (value) => value, yTick: relative ? percent : formatted, yDomain: [0, relative ? 100 : max],
     positions: [...periods].map(([period, bucket]) => position(period, bucket)),
-    forceFallback: new Set(rows.map((point) => point.x)).size < periods.size || periods.size === 1,
-    note: "† Incomplete period. Tracks first observed before the end of washout are grouped with unknown discovery age.",
+    forceFallback: true, edgeToEdge: true,
+    note: "A. Incomplete period. Tracks first observed before the end of washout are grouped with unknown discovery age.",
     headers: ["Period", "Track age at playback", "Trackplays", "Duration", "Share"] };
 }
 
 const choices = (label, values) => [label, values];
-const population = choices("Population", [["all", "All eligible tracks"], ["top", "Top 100"]]);
+const population = choices("Population", [["all", "All eligible tracks"], ["sixDays", "Played on 6+ days"], ["top", "Top 100"]]);
 const scale = choices("Axis scale", [["linear", "Linear"], ["log", "Logarithmic"]]);
 
 function card(title, description, controls, build, openTrack, observer) {
   const panel = node("article", null, "panel chart-panel analytics-panel");
-  panel.append(node("h4", title), node("p", description, "chart-description muted"));
+  const heading = node("header", null, "chart-heading");
+  heading.append(node("h4", title), node("p", description, "chart-description muted"));
+  panel.append(heading);
   const form = node("div", null, "analytics-controls");
   const inputs = {};
   for (const [key, [label, options]] of Object.entries(controls)) {
-    const field = node("label", label);
+    const hasPopulationNote = key === "population" && options.some(([value]) => value === "sixDays");
+    const caption = node("span", label);
+    if (hasPopulationNote) caption.append(node("sup", "1"));
+    const field = node("label");
+    field.append(caption);
     const select = node("select");
     select.setAttribute("aria-label", label);
     select.append(...options.map(([value, text]) => new Option(text, value)));
@@ -209,12 +217,17 @@ function card(title, description, controls, build, openTrack, observer) {
     form.append(field);
     inputs[key] = select;
   }
-  const chart = node("div");
+  const chart = node("div", null, "analytics-content");
   panel.append(form, chart);
   let cleanup;
   function draw() {
     cleanup?.();
-    cleanup = renderChart(chart, build(Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value]))), openTrack);
+    const spec = build(Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value])));
+    if (inputs.population?.querySelector('[value="sixDays"]')) {
+      spec.note = [spec.note, "1. Played on 6+ days means at least one qualifying play on each of six distinct days in the selected window."]
+        .filter(Boolean).join(" ");
+    }
+    cleanup = renderChart(chart, spec, openTrack);
   }
   form.addEventListener("change", () => {
     observer.unobserve(panel);
@@ -251,7 +264,7 @@ export function mountAnalytics(result, openTrack) {
   const years = choices("Discovery year", [["all", "All years"], ...data.years.map((year) => [String(year), String(year)])]);
   add(tracks, "Discovery-date bias", "See how much first-year listening is still estimated for tracks discovered late. Bubble area represents observed plays.", {
     cutoff: choices("Observation cutoff", [["annual", "Annual cutoff"], ["nov", "November 15"]]),
-    population: choices("Population", [["all", "All eligible discoveries"], ["top", "Top 100"]]),
+    population: choices("Population", [["all", "All eligible discoveries"], ["sixDays", "Played on 6+ days"], ["top", "Top 100"]]),
     measure: choices("Y-axis", [["remaining", "Additional estimated trackplays"], ["multiplier", "Normalization multiplier"]]),
   }, (controls) => discoveryBias(data, controls), openTrack);
   add(tracks, "Infatuation vs. longevity", "Compare early enthusiasm with later listening in completed first-year histories.", {
@@ -271,14 +284,25 @@ export function mountAnalytics(result, openTrack) {
     granularity: choices("Period", [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]]),
     representation: choices("Representation", [["share", "Percentage"], ["volume", "Absolute volume"]]),
   }, (controls) => libraryEvolution(data, controls), null);
-  for (const settings of distributionCards(data, result.timezone)) add(listening, ...settings);
-  listening.lastElementChild.classList.add("chart-panel--wide");
+
   for (const settings of diagnosticsCards(data, openTrack)) add(models, ...settings);
   const exploratory = exploratoryCards(data, result, openTrack);
   for (const [section, charts] of [[listening, exploratory.listening], [tracks, exploratory.tracks], [models, exploratory.models]]) {
     for (const settings of charts) add(section, ...settings);
   }
+  for (const settings of distributionCards(data, result.timezone)) add(listening, ...settings);
+  listening.lastElementChild.classList.add("chart-panel--wide");
+  const preparePrint = () => {
+    for (const [panel, chart] of cards) {
+      if (!panel.querySelector(".chart-footer, .analytics-chart, .chart-empty")) {
+        observer.unobserve(panel);
+        chart.draw();
+      }
+    }
+  };
+  window.addEventListener("beforeprint", preparePrint);
   return () => {
+    window.removeEventListener("beforeprint", preparePrint);
     observer.disconnect();
     for (const chart of cards.values()) chart.cleanup();
     listening.replaceChildren();
