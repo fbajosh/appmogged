@@ -161,6 +161,15 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .series-0 { --series-color: var(--chart-color-1); }
 .series-1 { --series-color: var(--chart-color-2); }
 .fallback-chart { width: 100%; display: block; max-height: 22rem; }
+.chart-host--expanded .fallback-chart { max-height: none; }
+.chart-reference { stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.series-additional { --series-color: #d090a5; }
+.chart-legend .legend-reference::before { width: .8rem; height: 2px; vertical-align: middle; background: #fff; }
+.chart-footer > .chart-more { grid-column: 1 / -1; justify-self: start; padding-inline: 0; }
+.superlative { min-width: 0; overflow-wrap: anywhere; }
+.superlative .metric-title { cursor: inherit; line-height: 1.35; }
+.superlative-value { margin-block: var(--cds-spacing-03); font-size: 1.2rem; line-height: 1.25; }
+.rushmore-list { margin: 0; padding: 0; list-style: none; font-size: .95rem; }
 .fallback-chart text { fill: var(--cds-text-secondary); font: 11px var(--appmogged-font); }
 .fallback-chart .gridline { stroke: var(--cds-border-subtle-01); stroke-width: 1; }
 .fallback-chart .series-line { fill: none; stroke: var(--series-color); stroke-width: 1.5; stroke-opacity: .85; }
@@ -441,7 +450,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
   body { display: block; min-height: 0; }
   main.frame { width: 100%; }
   .site-header, .setup-grid, .section-nav, .page-footer, dialog, .skip-link,
-  #download-report, #warnings, .rankings, #data-coverage, .flow-intro, .flow-controls,
+  #download-report, .chart-more, #warnings, .rankings, #data-coverage, .flow-intro, .flow-controls,
   .flow-detail, .flow-note, .chart-footer > details, .analytics-controls { display: none !important; }
   .report { border: 0; padding: 0; }
   .report-section { margin-block: 1rem; }
@@ -458,7 +467,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 
 @supports (grid-template-rows: subgrid) {
   .chart-grid > .analytics-panel,
-  :is(#activity-charts, #discovery-charts, #model-charts) > .chart-panel {
+  :is(#activity-charts, #weekly-charts, #catalog-charts, #discovery-charts, #model-charts) > .chart-panel {
     display: grid;
     grid-row: span 3;
     grid-template-rows: subgrid;

@@ -91,7 +91,10 @@
       <ul class="notice" id="warnings"></ul>
       <div class="metrics" id="report-metrics"></div>
       <nav class="section-nav" aria-label="Report sections">
-        <a href="#listening">Listening activity</a>
+        <a href="#listening">By month</a>
+        <a href="#weekly-listening">By week</a>
+        <a href="#artists-albums">Artists and albums</a>
+        <a href="#superlatives">Superlatives</a>
         <a href="#discoveries">Top tracks</a>
         <a href="#rank-comparison" id="flow-nav">Rank flow</a>
         <a href="#advanced-activity" id="advanced-activity-nav" hidden>Advanced activity</a>
@@ -99,8 +102,20 @@
         <a href="#method" id="method-nav">Model &amp; data</a>
       </nav>
       <section class="report-section" id="listening" aria-labelledby="listening-title">
-        <h3 id="listening-title">Listening activity</h3>
+        <h3 id="listening-title">Listening activity by month</h3>
         <div class="chart-grid" id="activity-charts"></div>
+      </section>
+      <section class="report-section" id="weekly-listening" aria-labelledby="weekly-listening-title">
+        <h3 id="weekly-listening-title">Listening activity by week</h3>
+        <div class="chart-grid" id="weekly-charts"></div>
+      </section>
+      <section class="report-section" id="artists-albums" aria-labelledby="artists-albums-title">
+        <h3 id="artists-albums-title">Artists and albums</h3>
+        <div class="chart-grid" id="catalog-charts"></div>
+      </section>
+      <section class="report-section" id="superlatives" aria-labelledby="superlatives-title" hidden>
+        <h3 id="superlatives-title">Superlatives</h3>
+        <div class="metrics" id="superlative-metrics"></div>
       </section>
       <section class="report-section" id="discoveries" aria-labelledby="discoveries-title">
         <h3 id="discoveries-title">Top tracks</h3>

@@ -52,23 +52,45 @@ export function clearReport() {
 
 export function chartSpecs(result) {
   const data = result.dashboard;
-  if (!data) return { activity: [], discoveries: [], model: [] };
-  const catalog = (rows, kind) => rows.map((row, i) => {
-    const label = kind === "Artist" ? row.artist : [row.album, row.artist].filter(Boolean).join(", ");
-    return point("Plays", String(i + 1), row.trackplays, label);
-  }).filter(({ value }) => value > 0);
-  const activity = [
-    { title: "Plays by month", description: "Calendar-year plays over 30 seconds.",
-      graph: "column", unit: "Plays", points: data.monthly.map((row) => point("Plays", months(row.month), row.plays)) },
-    { title: "Discoveries by month", description: "Tracks first played for more than 30 seconds this year.",
-      graph: "column", unit: "Tracks", points: data.monthly.map((row) => point("Discoveries", months(row.month), row.discoveries)) },
-    { title: "Most-played artists", description: "Ranked by actual calendar-year plays.",
-      graph: "bar", unit: "Plays", points: catalog(data.artists, "Artist") },
-    { title: "Most-played albums", description: "Ranked by actual calendar-year plays.",
-      graph: "bar", unit: "Plays", points: catalog(data.albums, "Album") },
+  if (!data) return { activity: [], weekly: [], catalog: [], discoveries: [], model: [] };
+  const detail = data.activity;
+  const previous = data.previousYearMetrics?.year;
+  const monthRows = detail?.monthly ?? data.monthly;
+  const weekRows = detail?.weekly ?? [];
+  const weekDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  const weekLabel = (row) => weekDate.format(new Date(row.week));
+  function periodSpecs(rows, weekly) {
+    const label = weekly ? weekLabel : (row) => months(row.month);
+    const unit = weekly ? "week" : "month";
+    const key = (row) => weekly ? row.week : row.month;
+    const reference = (field) => new Map(rows.filter((row) => Number.isFinite(row[field])).map((row) => [key(row), row[field]]));
+    return [
+      { title: `Plays by ${unit}`,
+        description: "Observed plays over 30 seconds, plus projected extra plays grouped by when each track was discovered.",
+        graph: "column", unit: "Plays", period: unit, stacked: true, references: reference("previousPlays"), previous,
+        points: rows.flatMap((row) => [
+          point("Observed plays", key(row), row.plays, label(row)),
+          ...(detail ? [point("Additional projected plays", key(row), row.additional, label(row))] : []),
+        ]) },
+      { title: `Discoveries by ${unit}`, description: "Tracks first played for more than 30 seconds this year.",
+        graph: "column", unit: "Tracks", period: unit, references: reference("previousDiscoveries"), previous,
+        points: rows.map((row) => point("Discoveries", key(row), row.discoveries, label(row))) },
+    ];
+  }
+  const activity = periodSpecs(monthRows, false);
+  const weekly = weekRows.length ? periodSpecs(weekRows, true) : [];
+  const artistRows = detail?.artists ?? data.artists;
+  const catalog = [
+    { title: "Most-played artists", description: "Ranked by normalized plays. The white marker shows observed plays in the comparable period last year when available.",
+      graph: "bar", unit: "Plays", limit: 10, previous,
+      references: new Map(artistRows.flatMap((row, i) => Number.isFinite(row.previous) ? [[String(i), row.previous]] : [])),
+      points: catalogPoints(artistRows, (row) => row.artist, Boolean(detail)) },
+    { title: "Most-played albums", description: "Ranked by normalized plays, with observed plays shown alongside.",
+      graph: "bar", unit: "Plays", limit: 10,
+      points: catalogPoints(detail?.albums ?? data.albums, (row) => [row.album, row.artist].filter(Boolean).join(", "), Boolean(detail)) },
   ];
   const raw = !result.tracks.length;
-  const top = (raw ? result.rawTracks : result.tracks).slice(0, 6);
+  const top = (raw ? result.rawTracks : result.tracks).slice(0, 30);
   const discoveries = [
     {
       title: raw ? "Your most-played tracks" : "Observed vs. estimated plays",
@@ -76,7 +98,7 @@ export function chartSpecs(result) {
         : result.validationStatus === "linear"
           ? "Returning tracks keep their actual plays. New discoveries use a linear first-year estimate."
           : "The top normalized tracks, with their observed plays and the projected full-year count.",
-      graph: "bar", unit: "Plays", points: top.flatMap((row) => {
+      graph: "bar", unit: "Plays", limit: 6, points: top.flatMap((row) => {
         const rank = String(row.normalized_rank ?? row.rank);
         const label = [trackName(row), row.artist].filter(Boolean).join(", ");
         const uri = row.spotify_track_uri ?? row.canonical_track_id;
@@ -91,14 +113,25 @@ export function chartSpecs(result) {
         ? `Places gained over rank by observed plays. Tracks need qualifying plays on at least ${data.rankGainMinDays} different days. These are likely missed in a standard annual Top 100 list.`
         : "Places gained over rank by observed plays in the reporting year.",
       empty: !raw && data.rankGainMinDays ? "No tracks with enough listening history gained rank." : undefined,
-      graph: "bar", unit: "Places gained", points: data.rankGains.map((row) =>
+      graph: "bar", unit: "Places gained", limit: 10, points: data.rankGains.map((row) =>
         point("Places gained", String(row.rank), row.gain, [trackName(row), row.artist].filter(Boolean).join(", "),
           row.spotify_track_uri ?? result.tracks.find((track) => track.normalized_rank === row.rank)?.spotify_track_uri)) },
   ];
   if (discoveries.every((spec) => spec.points.length)) {
-    const height = Math.max(barRowHeight(raw ? 1 : 2) * top.length,
-      barRowHeight(1) * data.rankGains.length);
+    const height = Math.max(barRowHeight(raw ? 1 : 2) * Math.min(6, top.length),
+      barRowHeight(1) * Math.min(10, data.rankGains.length));
     for (const spec of discoveries) spec.minPlotHeight = height;
+  }
+  if (detail) {
+    discoveries.push(
+      { title: "Top track discoveries", description: "Tracks first played this year, ranked by observed qualifying plays.",
+        graph: "bar", unit: "Plays", limit: 10, empty: "No track discoveries this year.",
+        points: detail.trackDiscoveries.map((row, i) => point("Plays", String(i), row.trackplays,
+          [trackName(row), row.artist].filter(Boolean).join(", "), row.canonical_track_id)) },
+      { title: "Top artist discoveries", description: "Artists first played this year, ranked by observed qualifying plays.",
+        graph: "bar", unit: "Plays", limit: 10, empty: "No artist discoveries this year.",
+        points: catalogPoints(detail.artistDiscoveries, (row) => row.artist) },
+    );
   }
   const model = [
     { title: "How quickly tracks pick up plays", description: "Cumulative share of first-year plays in the training sample. The track-weighted curve gives each track equal weight.",
@@ -110,7 +143,14 @@ export function chartSpecs(result) {
       graph: "bar", unit: "Rank correlation", format: "correlation", domain: [-1, 1], points: data.benchmarks
         .filter((row) => Number.isFinite(row.correlation)).map((row) => point("Rank correlation", row.method, row.correlation)) },
   ];
-  return { activity, discoveries, model };
+  return { activity, weekly, catalog, discoveries, model };
+}
+
+function catalogPoints(rows, label, normalized = false) {
+  return rows.flatMap((row, i) => [
+    point(normalized ? "Observed plays" : "Plays", String(i), row.trackplays, label(row)),
+    ...(normalized ? [point("Normalized plays", String(i), row.normalized, label(row))] : []),
+  ]);
 }
 
 function formatValue(value, format) {
@@ -125,7 +165,16 @@ function drawFallback(container, spec, groups, categories, trackUris) {
   const height = spec.graph === "bar" ? Math.max(spec.minPlotHeight ?? 0, barRowHeight(groups.length) * categories.size) + margin.top + margin.bottom : 242;
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
-  const values = spec.points.map(({ value }) => value);
+  const totals = new Map();
+  const values = spec.points.map(({ key, value }) => {
+    if (!spec.stacked) return value;
+    const total = (totals.get(key) ?? 0) + value;
+    totals.set(key, total);
+    return total;
+  });
+  for (const key of categories.keys()) {
+    if (spec.references?.has(key)) values.push(spec.references.get(key));
+  }
   const min = spec.domain?.[0] ?? Math.min(0, ...values);
   const max = spec.domain?.[1] ?? Math.max(1, ...values);
   const scaleX = (value) => margin.left + (value - min) / (max - min) * plotWidth;
@@ -171,6 +220,12 @@ function drawFallback(container, spec, groups, categories, trackUris) {
         width: Math.abs(scaleX(value) - scaleX(0)), height, class: `series-mark series-${series}` });
       bindTooltip(bar, [label, groups.length > 1 ? group : "", formatValue(value, spec.format)].filter(Boolean).join(", "));
     }
+    for (const [key, value] of spec.references ?? []) {
+      if (!indexByCategory.has(key)) continue;
+      const x = scaleX(value), center = margin.top + yStep * (indexByCategory.get(key) + .5);
+      const marker = add("line", { x1: x, x2: x, y1: center - barThickness, y2: center + barThickness, class: "chart-reference" });
+      bindTooltip(marker, `${categories.get(key)}, ${spec.previous}: ${formatValue(value, spec.format)}`);
+    }
   } else {
     for (const value of ticks) {
       const y = scaleY(value);
@@ -188,37 +243,45 @@ function drawFallback(container, spec, groups, categories, trackUris) {
           class: `series-line series-${i}` });
       }
     } else {
-      for (const { key, value } of spec.points) {
-        const x = margin.left + (indexByCategory.get(key) + .5) * xStep;
-        const y = scaleY(value);
-        const bar = add("rect", { x: x - xStep * .3, y, width: xStep * .6, height: Math.max(0, scaleY(0) - y),
-          class: "series-mark series-0" });
-        bindTooltip(bar, `${categories.get(key)}, ${formatValue(value, spec.format)}`);
-        add("text", { x, y: height - 5, "text-anchor": "middle" }, categories.get(key));
+      const bases = new Map();
+      const xFor = (key) => margin.left + (indexByCategory.get(key) + .5) * xStep;
+      for (const { group, key, value } of spec.points) {
+        const base = bases.get(key) ?? 0;
+        const x = xFor(key);
+        const y = scaleY(base + value);
+        const series = groups.indexOf(group);
+        const bar = add("rect", { x: x - xStep * .35, y, width: xStep * .7, height: Math.max(0, scaleY(base) - y),
+          class: `series-mark series-${series}${spec.stacked && series ? " series-additional" : ""}` });
+        bindTooltip(bar, `${categories.get(key)}, ${group.toLowerCase()}: ${formatValue(value, spec.format)}`);
+        if (spec.stacked) bases.set(key, base + value);
+      }
+      const stride = spec.period === "week" ? Math.ceil(categories.size / 9) : 1;
+      for (const [i, [key, label]] of [...categories].entries()) {
+        if (i % stride === 0) add("text", { x: xFor(key), y: height - 5, "text-anchor": "middle" }, label);
+      }
+      for (const [key, value] of spec.references ?? []) {
+        const x = xFor(key), y = scaleY(value);
+        const marker = add("line", { x1: x - xStep * .43, x2: x + xStep * .43, y1: y, y2: y, class: "chart-reference" });
+        bindTooltip(marker, `${categories.get(key)}, ${spec.previous}: ${formatValue(value, spec.format)}`);
       }
     }
   }
   container.append(svg);
 }
 
-function drawCarbon(host, spec, groups, categories, carbon) {
-  const { GroupedBarChart, LineChart, SimpleBarChart } = carbon;
-  const Chart = spec.graph === "line" ? LineChart : groups.length > 1 ? GroupedBarChart : SimpleBarChart;
-  const category = { mapsTo: "key", scaleType: spec.graph === "line" ? "linear" : "labels",
-    ...(spec.graph === "line" ? { title: "Days since discovery" } : { ticks: { formatter: (value) => categories.get(value) ?? value } }) };
-  const numeric = { mapsTo: "value", title: spec.unit, scaleType: "linear",
-    ticks: { formatter: (value) => formatValue(value, spec.format) }, ... (spec.domain ? { domain: spec.domain } : {}) };
+function drawCarbon(host, spec, groups, carbon) {
   const css = getComputedStyle(document.documentElement);
   const scale = Object.fromEntries(groups.map((group, i) => [group, css.getPropertyValue(`--chart-color-${i + 1}`).trim()]));
-  return new Chart(host, {
-    data: spec.points.map(({ group, key, value, label }) => ({ group, key: spec.graph === "line" ? key : label, value })),
-    options: { theme: "g100", animations: false,
-      height: spec.graph === "bar" ? `${Math.max(120, Math.max(spec.minPlotHeight ?? 0, barRowHeight(groups.length) * categories.size) + 54)}px` : "250px",
-      axes: spec.graph === "bar" ? { left: category, bottom: numeric } : { left: numeric, bottom: category },
+  return new carbon.LineChart(host, {
+    data: spec.points.map(({ group, key, value }) => ({ group, key, value })),
+    options: { theme: "g100", animations: false, height: "250px",
+      axes: {
+        left: { mapsTo: "value", title: spec.unit, scaleType: "linear", domain: spec.domain,
+          ticks: { formatter: (value) => formatValue(value, spec.format) } },
+        bottom: { mapsTo: "key", title: "Days since discovery", scaleType: "linear" },
+      },
       color: { scale }, legend: { enabled: false }, toolbar: { enabled: false },
-      tooltip: { enabled: spec.graph !== "line", valueFormatter: (value) => typeof value === "number" ? formatValue(value, spec.format) : value },
-      ...(spec.graph === "bar" ? { bars: { maxWidth: barThickness } } : {}),
-      ...(spec.graph === "line" ? { points: { enabled: false } } : {}),
+      tooltip: { enabled: false }, points: { enabled: false },
     },
   });
 }
@@ -244,14 +307,16 @@ function chartPanel(spec, version) {
   const footer = markup("div", "chart-footer");
   const trackUris = new Map(spec.points.filter(({ spotifyUri }) => spotifyTrackUrl(spotifyUri))
     .map(({ key, spotifyUri }) => [key, spotifyUri]));
-  if (groups.length > 1) {
+  if (groups.length > 1 || spec.references?.size) {
     const legend = markup("ul", "chart-legend");
-    for (const [i, group] of groups.entries()) legend.append(markup("li", `series-${i}`, group));
+    for (const [i, group] of groups.entries()) {
+      legend.append(markup("li", `series-${i}${spec.stacked && i ? " series-additional" : ""}`, group));
+    }
+    if (spec.references?.size) legend.append(markup("li", "legend-reference", String(spec.previous)));
     footer.append(legend);
   }
   const host = markup("div", "chart-host");
   if (!trackUris.size) host.setAttribute("aria-hidden", "true");
-  drawFallback(host, spec, groups, categories, trackUris);
   panel.append(host);
   const details = markup("details", "chart-data disclosure");
   details.append(markup("summary", "", "View chart data"));
@@ -261,7 +326,10 @@ function chartPanel(spec, version) {
   scroll.setAttribute("aria-label", spec.title);
   const table = markup("table", "data-table");
   const thead = table.createTHead().insertRow();
-  for (const label of [spec.graph === "line" ? "Day" : spec.graph === "column" ? "Month" : "Category", ...groups]) {
+  const period = spec.period === "week" ? "Week starting" : "Month";
+  const headers = [spec.graph === "line" ? "Day" : spec.graph === "column" ? period : "Category", ...groups];
+  if (spec.references?.size) headers.push(String(spec.previous));
+  for (const label of headers) {
     const column = markup("th", "", label);
     column.scope = "col";
     thead.append(column);
@@ -269,24 +337,48 @@ function chartPanel(spec, version) {
   const byGroup = new Map(groups.map((group) => [group, new Map()]));
   for (const { group, key, value } of spec.points) byGroup.get(group).set(key, value);
   const tbody = table.createTBody();
-  for (const [key, label] of categories) {
-    const row = tbody.insertRow();
-    row.insertCell().append(trackTitle(label, trackUris.get(key)));
-    for (const group of groups) {
-      const value = byGroup.get(group).get(key);
-      row.insertCell().textContent = value === undefined ? "—" : formatValue(value, spec.format);
+  function drawRows(limit = categories.size) {
+    const visible = new Map([...categories].slice(0, limit));
+    host.replaceChildren();
+    drawFallback(host, { ...spec, points: spec.points.filter((p) => visible.has(p.key)) }, groups, visible, trackUris);
+    tbody.replaceChildren();
+    for (const [key, label] of visible) {
+      const row = tbody.insertRow();
+      row.insertCell().append(trackTitle(spec.period === "week" ? key : label, trackUris.get(key)));
+      for (const group of groups) {
+        const value = byGroup.get(group).get(key);
+        row.insertCell().textContent = value === undefined ? "—" : formatValue(value, spec.format);
+      }
+      if (spec.references?.size) {
+        const value = spec.references.get(key);
+        row.insertCell().textContent = value === undefined ? "—" : formatValue(value, spec.format);
+      }
     }
+  }
+  drawRows(spec.limit);
+  if (spec.limit && categories.size > spec.limit) {
+    const toggle = markup("button", "button button--ghost chart-more", "View more data");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      const expanded = toggle.getAttribute("aria-expanded") === "false";
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.textContent = expanded ? "Show fewer rows" : "View more data";
+      host.classList.toggle("chart-host--expanded", expanded);
+      drawRows(expanded ? 30 : spec.limit);
+    });
+    footer.append(toggle);
   }
   scroll.append(table);
   details.append(scroll);
   footer.prepend(details);
   panel.append(footer);
-  if (spec.graph === "bar" || trackUris.size) return panel;
+  if (spec.graph !== "line" || trackUris.size) return panel;
   loadCarbon().then((carbon) => {
     if (!carbon || version !== generation || !host.isConnected) return;
     try {
       host.replaceChildren();
-      displayedCharts.push(drawCarbon(host, spec, groups, categories, carbon));
+      displayedCharts.push(drawCarbon(host, spec, groups, carbon));
     } catch {
       host.replaceChildren();
       drawFallback(host, spec, groups, categories, trackUris);
@@ -301,9 +393,10 @@ export function renderReadout(result) {
   const metrics = document.getElementById("report-metrics");
   const summary = document.getElementById("validation-summary");
   const coverage = document.getElementById("data-coverage");
-  const listening = document.getElementById("listening");
-  const method = document.getElementById("method");
-  for (const element of [metrics, listening, method]) element.hidden = !data;
+  for (const id of ["report-metrics", "listening", "weekly-listening", "artists-albums", "method"]) {
+    document.getElementById(id).hidden = !data;
+  }
+  document.getElementById("superlatives").hidden = !data?.activity;
   document.querySelector(".section-nav").hidden = !data;
   if (!data) return;
 
@@ -326,8 +419,26 @@ export function renderReadout(result) {
   for (const [label, value, description, current, prior, unit = ""] of metricsData) {
     metrics.append(metric(label, value, description, comparison(previous?.year, current, prior, unit), bindTooltip));
   }
+  if (data.activity) {
+    const activity = data.activity;
+    const peakLabel = (peak) => peak ? `${number.format(peak.plays)} plays` : "—";
+    const peakDate = (peak) => peak ? peak.day : "No qualifying plays";
+    const cards = [
+      ["Longest listening streak", `${activity.longestStreak} days`, "Consecutive days with at least one qualifying play in the report year.", `All time: ${activity.lifetimeStreak} days`],
+      ["Average plays per day", number.format(activity.averagePlays), "Qualifying plays divided by the number of calendar days covered, including quiet days.",
+        comparison(previous?.year, activity.averagePlays, previous?.averagePlays, "")],
+      ["Busiest listening day", peakLabel(activity.busiestDay), "The day with the highest play count in the report year.", peakDate(activity.busiestDay)],
+      ["Busiest day of all time", peakLabel(activity.lifetimeBusiestDay), "The day with the highest play count across the imported history.", peakDate(activity.lifetimeBusiestDay)],
+    ];
+    for (const [title, value, description, note] of cards) {
+      metrics.append(metric(title, value, description, note, bindTooltip));
+    }
+    renderSuperlatives(activity.awards);
+  }
+  document.getElementById("weekly-listening").hidden = !data.activity;
   const charts = chartSpecs(result);
-  for (const [key, id] of [["activity", "activity-charts"], ["discoveries", "discovery-charts"], ["model", "model-charts"]]) {
+  for (const [key, id] of [["activity", "activity-charts"], ["weekly", "weekly-charts"],
+    ["catalog", "catalog-charts"], ["discoveries", "discovery-charts"], ["model", "model-charts"]]) {
     const panels = charts[key].filter((spec) => spec.points.length || spec.empty).map((spec) => chartPanel(spec, generation));
     if (panels.length % 2 === 1) panels.at(-1).classList.add("chart-panel--wide");
     document.getElementById(id).replaceChildren(...panels);
@@ -355,6 +466,41 @@ export function renderReadout(result) {
       entry.append(markup("dt", "", label), markup("dd", "", value));
       return entry;
     }));
+  }
+}
+
+function renderSuperlatives(awards) {
+  const host = document.getElementById("superlative-metrics");
+  host.replaceChildren();
+  const add = (title, value, note) => {
+    const card = markup("article", "metric superlative");
+    card.append(markup("h4", "metric-title", title));
+    const name = markup("div", "superlative-value");
+    name.append(value);
+    card.append(name, markup("p", "metric-note", note));
+    host.append(card);
+  };
+  const track = (row) => trackTitle(trackName(row), row.canonical_track_id);
+  const hours = (row) => `${number.format(row.total_ms_played / 3600000)} hours listened`;
+  const trackNote = (row, detail) => [row.artist, detail].filter(Boolean).join(", ");
+  if (awards.track) add("Favorite song", track(awards.track), trackNote(awards.track, `${number.format(awards.track.trackplays)} plays`));
+  if (awards.artist) add("Favorite artist", awards.artist.artist, hours(awards.artist));
+  if (awards.album) add("Favorite album", awards.album.album, trackNote(awards.album, hours(awards.album)));
+  if (awards.mostDays) add("Most days played", track(awards.mostDays), trackNote(awards.mostDays, `${awards.mostDays.days} different days`));
+  for (const [row, title, age] of [
+    [awards.consistentNew, "Most consistent newer track", "First played less than two years ago"],
+    [awards.consistentOld, "Most consistent longtime favorite", "First played at least two years ago"],
+  ]) {
+    if (row) add(title, track(row), trackNote(row, `${row.weeks} active weeks this year. ${age}.`));
+  }
+  if (awards.comeback) add("Biggest comeback", track(awards.comeback), trackNote(awards.comeback, `${number.format(awards.comeback.daysAway)} days between plays`));
+  const { discoveries, established } = awards.rushmore;
+  if (discoveries.length || established.length) {
+    const list = markup("ul", "rushmore-list");
+    for (const [rows, label] of [[discoveries, "New discoveries"], [established, "Longtime favorites"]]) {
+      if (rows.length) list.append(markup("li", "", `${label}: ${rows.map((row) => row.artist).join(", ")}`));
+    }
+    add("Artist Mount Rushmore", list, "Your most-played new artists and your lifetime favorites among this year’s top ten by listening time.");
   }
 }
 
