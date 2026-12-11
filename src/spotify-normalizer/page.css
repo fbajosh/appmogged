@@ -154,6 +154,7 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .chart-description { min-height: 2.625rem; margin-block: var(--cds-spacing-03) var(--cds-spacing-05); font-size: .875rem; }
 .chart-host { min-width: 0; }
 .chart-panel .bx--cc--chart-wrapper, .chart-panel .cds--cc--chart-wrapper { --cds-background: var(--cds-layer-01); background: transparent; }
+.chart-grid .chart-grid-backdrop, #track-explorer .chart-grid-backdrop { --cds-grid-bg: transparent; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: var(--cds-spacing-05); padding: 0; margin: 0 0 var(--cds-spacing-03); list-style: none; color: var(--cds-text-secondary); font-size: .8rem; }
 .chart-legend li { margin: 0; }
 .chart-legend li::before { display: inline-block; content: ""; background: var(--series-color); width: .625rem; height: .625rem; margin-right: .4rem; }
@@ -258,7 +259,9 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .flow-dialog .flow-chart { flex: 1 0 8rem; grid-template-columns: clamp(2rem, 6vw, 4rem) minmax(0, 1fr) clamp(2rem, 6vw, 4rem); grid-template-rows: minmax(0, 1fr); max-height: none; overflow: hidden; border-inline: 0; }
 .flow-dialog .flow-list { display: grid; grid-template-rows: repeat(var(--flow-rows), minmax(0, 1fr)); }
 .flow-dialog :is(.flow-track, .flow-unranked, .flow-blank) { position: relative; height: auto; min-height: 0; padding: 0; }
-.flow-dialog .flow-track:nth-child(even):not(.flow-active) { background: transparent; }
+.flow-dialog .flow-track:nth-child(even),
+.flow-dialog .flow-track.flow-active { background: transparent; }
+.flow-dialog .flow-select:focus-visible { outline-width: 1px; outline-offset: -1px; }
 .flow-dialog :is(.flow-track, .flow-unranked)::after { content: ""; position: absolute; inset-inline-end: 0; inset-block-start: 50%; width: .75rem; height: 1px; background: var(--cds-border-strong-01); }
 .flow-dialog .flow-list:last-child :is(.flow-track, .flow-unranked)::after { inset-inline: 0 auto; }
 .flow-dialog .flow-unranked { color: transparent; font-size: 0; border: 0; }
@@ -270,7 +273,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .flow-dialog .flow-track:last-child .flow-rank { inset-block: auto 0; transform: none; }
 .flow-dialog .flow-list:last-child .flow-rank { inset-inline: auto .2rem; }
 .flow-dialog .flow-link { stroke-width: 1; }
-.flow-dialog .flow-link.flow-active { stroke-width: 2; }
+.flow-dialog .flow-link.flow-active { stroke-width: 1.25; }
 @media (max-width: 37rem) {
   .flow-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .flow-controls { grid-template-columns: minmax(0, 1fr); }

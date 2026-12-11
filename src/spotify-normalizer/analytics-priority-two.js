@@ -165,6 +165,29 @@ function clockSpec(data, controls) {
     headers: ["Day", "Hour", "Trackplays", "Duration", "Discoveries", "Observed hours", unit] };
 }
 
+function monthlyVarietySpec(data, controls) {
+  const months = data.months.filter(({ month }) => controls.year === "all" || month.startsWith(controls.year));
+  let previous = -1;
+  const points = months.flatMap((month, x) => {
+    if (month.distinctTracks == null || month.activity == null) return [];
+    const breakBefore = x > previous + 1;
+    previous = x;
+    const coverage = month.incomplete ? "Partial month" : "Complete month";
+    return [["Distinct tracks", month.distinctTracks], ["Effective tracks", month.effectiveTracks]].map(([group, y]) => ({
+      x, y, group, breakBefore,
+      hint: `${month.month}, ${group}: ${formatted(y)} (${coverage.toLowerCase()})`,
+      cells: [month.month, group, formatted(y), coverage],
+    }));
+  });
+  return {
+    kind: "line", data: points, xLabel: "Month", yLabel: "Tracks",
+    xDomain: [0, Math.max(4, months.length - 1)], xTick: (value) => months[Math.round(value)]?.month ?? "",
+    forceFallback: points.length <= 2 || points.some((point) => point.breakBefore),
+    headers: ["Month", "Measure", "Tracks", "Coverage"],
+    note: "Effective tracks is the number of equally played tracks that would give the same listening mix. A larger gap between the lines means more plays went to a smaller set of tracks. Partial months use the available history.",
+  };
+}
+
 export function distributionCards(data, timezone) {
   const historicalYears = [...new Set(data.historical.map((row) => row.discovery.slice(0, 4)))].sort();
   const yearOptions = historicalYears.map((year) => [year, year]);
@@ -179,6 +202,9 @@ export function distributionCards(data, timezone) {
       population: ["Population", [["all", "Completed first years"], ["repeat", "Tracks played at least twice"], ["top", "Historical top 100"]]],
       from: ["First discovery year", yearOptions], to: ["Last discovery year", yearOptions.toReversed()],
     }, (controls) => rotationSpec(data, controls), null],
+    ["Monthly listening variety", "See how many different tracks you played and how evenly you spread your listening across them.", {
+      year: ["Listening year", years(data)],
+    }, (controls) => monthlyVarietySpec(data, controls), null],
     ["Listening clock", `Times use ${timezone}. Duration is assigned to the hour in which playback ended.`, {
       metric: ["Metric", clockMetrics.map((label, i) => [String(i), label])],
       year: ["Reporting year", years(data)],

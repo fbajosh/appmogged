@@ -304,7 +304,6 @@ function renderResult(value) {
   renderRankFlow(value, value.visualizations ? openTrack : undefined);
   show("flow-nav", Boolean(value.rankingComparison));
   show("reset");
-  show("uris", !raw && orderedUris(value).length > 0);
   el("csv").disabled = !tracks.length;
   show("export-spotify", orderedUris(value).length > 0);
 }
@@ -363,13 +362,15 @@ el("csv").addEventListener("click", () => {
   const normalized = Boolean(result.tracks.length);
   const rankingType = !normalized ? "raw" : result.validationStatus === "linear" ? "linear" : "normalized";
   const rows = normalized ? result.tracks : result.rawTracks;
-  const fields = ["reporting_year", "timezone", "ranking_type", "validation_status", "observation_cutoff", ...Object.keys(rows[0])];
+  const uriField = "spotify_track_uri";
+  const rowFields = Object.keys(rows[0]).filter((field) => field !== uriField);
+  if (normalized || rows.some((row) => Object.hasOwn(row, uriField))) rowFields.push(uriField);
+  const fields = ["reporting_year", "timezone", "ranking_type", "validation_status", "observation_cutoff", ...rowFields];
   const csv = [fields, ...rows.map((row) => [result.reportingYear, result.timezone,
-    rankingType, result.validationStatus, result.observationCutoff, ...Object.values(row)])]
+    rankingType, result.validationStatus, result.observationCutoff, ...rowFields.map((field) => row[field])])]
     .map((line) => line.map(csvValue).join(",")).join("\r\n");
   download(`${rankingType}-${result.reportingYear}.csv`, csv, "text/csv;charset=utf-8");
 });
-el("uris").addEventListener("click", () => download(`normalized-${result.reportingYear}-uris.txt`, orderedUris(result).join("\n") + "\n", "text/plain"));
 el("download-report").addEventListener("click", () => window.print());
 
 el("export-spotify").addEventListener("click", () => {
