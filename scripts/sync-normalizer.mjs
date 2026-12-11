@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const destination = new URL("../src/public/spotify-normalizer/engine/", import.meta.url);
-const names = ["__init__", "analysis", "browser", "core", "io", "model", "visualizations"];
+const names = ["__init__", "advanced", "analysis", "browser", "core", "io", "model", "visualizations"];
 const source = process.argv[2];
 const snapshot = new URL("snapshot.json", destination);
 const pin = new URL("snapshot.sha256", destination);

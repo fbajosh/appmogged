@@ -1,4 +1,5 @@
 import { formatted, node, renderChart } from "./analytics-charts.js";
+import { diagnosticsCards, distributionCards } from "./analytics-priority-two.js";
 
 const MAX_POINTS = 1600;
 const TOP = 100;
@@ -225,8 +226,10 @@ function card(title, description, controls, build, openTrack, observer) {
 export function mountAnalytics(result, openTrack) {
   const listening = document.getElementById("listening-analytics");
   const tracks = document.getElementById("track-analytics");
+  const models = document.getElementById("model-analytics");
   listening.replaceChildren();
   tracks.replaceChildren();
+  models.replaceChildren();
   const data = result.visualizations;
   for (const id of ["advanced-activity", "advanced-tracks", "advanced-activity-nav", "advanced-tracks-nav"]) {
     document.getElementById(id).hidden = !data;
@@ -267,10 +270,14 @@ export function mountAnalytics(result, openTrack) {
     granularity: choices("Period", [["year", "Year"], ["quarter", "Quarter"], ["month", "Month"]]),
     representation: choices("Representation", [["share", "Percentage"], ["volume", "Absolute volume"]]),
   }, (controls) => libraryEvolution(data, controls), null);
+  for (const settings of distributionCards(data, result.timezone)) add(listening, ...settings);
+  listening.lastElementChild.classList.add("chart-panel--wide");
+  for (const settings of diagnosticsCards(data, openTrack)) add(models, ...settings);
   return () => {
     observer.disconnect();
     for (const chart of cards.values()) chart.cleanup();
     listening.replaceChildren();
     tracks.replaceChildren();
+    models.replaceChildren();
   };
 }
