@@ -1,6 +1,8 @@
 import { spotifyTrackUrl, trackTitle } from "./spotify.js";
 import { createHoverTooltip } from "./hover-tooltip.js";
 import { artistPortrait } from "./artist-images.js";
+import { samplePortraits } from "./sample-portraits.js";
+import { unavatarArtwork } from "./unavatar.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const correlation = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
@@ -470,7 +472,7 @@ export function renderReadout(result, { sample = false } = {}) {
   }
 }
 
-function portraitCard(artist, sample) {
+function portraitCard(artist, sample, samplePortrait) {
   const entry = markup("li", "rushmore-artist");
   const figure = markup("figure", "rushmore-portrait");
   const initials = artist.trim().split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
@@ -480,24 +482,57 @@ function portraitCard(artist, sample) {
   imageFrame.append(placeholder);
   figure.append(imageFrame);
   entry.append(markup("p", "rushmore-name", artist), figure);
-  if (sample) return entry;
 
-  artistPortrait(artist).then((portrait) => {
-    if (!portrait || !entry.isConnected) return;
+  function makeImage() {
     const image = markup("img", "rushmore-image");
     image.alt = "";
-    image.loading = "lazy";
     image.decoding = "async";
     image.referrerPolicy = "no-referrer";
-    image.addEventListener("error", () => image.remove(), { once: true });
+    return image;
+  }
+
+  function reveal(image) {
+    placeholder.hidden = true;
+    image.classList.add("is-loaded");
+  }
+
+  async function showFallback() {
+    if (sample || !entry.isConnected) return;
+    const artwork = await unavatarArtwork(artist);
+    if (!artwork || !entry.isConnected) return;
+    const image = makeImage();
+    const url = URL.createObjectURL(artwork);
+    image.addEventListener("error", () => {
+      URL.revokeObjectURL(url);
+      image.remove();
+    }, { once: true });
     image.addEventListener("load", () => {
-      placeholder.hidden = true;
-      image.classList.add("is-loaded");
+      URL.revokeObjectURL(url);
+      reveal(image);
+      figure.append(markup("figcaption", "rushmore-credit muted", "Apple Music artwork"));
+    }, { once: true });
+    imageFrame.append(image);
+    image.src = url;
+  }
+
+  const lookup = sample ? Promise.resolve(samplePortrait) : artistPortrait(artist);
+  lookup.then((portrait) => {
+    if (!entry.isConnected) return;
+    if (!portrait) return showFallback();
+    const image = makeImage();
+    if (sample) image.alt = `Sample photo of ${portrait.subject}`;
+    image.loading = "lazy";
+    image.addEventListener("error", () => {
+      image.remove();
+      showFallback();
+    }, { once: true });
+    image.addEventListener("load", () => {
+      reveal(image);
       const caption = markup("figcaption", "rushmore-credit muted");
       if (portrait.credit) caption.append(`Photo by ${portrait.credit}.`);
       const credits = markup("details", "rushmore-credit-details");
       const summary = markup("summary", "", "Credits");
-      summary.setAttribute("aria-label", `Credits for ${artist}’s photo`);
+      summary.setAttribute("aria-label", `Credits for ${portrait.subject ?? artist}’s photo`);
       const attribution = markup("p");
       const source = markup("a", "", "Wikimedia Commons");
       source.href = portrait.source;
@@ -552,8 +587,9 @@ function renderSuperlatives(awards, sample) {
   if (artists.length) {
     const card = markup("article", "metric superlative superlative--wide");
     const list = markup("ul", "rushmore-list");
-    list.append(...artists.map((artist) => portraitCard(artist, sample)));
+    list.append(...artists.map((artist, index) => portraitCard(artist, sample, samplePortraits[index])));
     card.append(markup("h4", "metric-title", "Artist Mount Rushmore"), list);
+    if (sample) card.append(markup("p", "metric-note", "Sample photos are illustrative."));
     if (totalMs > 0) {
       const subject = artists.length === 4 ? "These four artists" : artists.length === 1 ? "This artist" : "These artists";
       const hours = `${number.format(listeningMs / 3600000)} of ${number.format(totalMs / 3600000)} hours`;
