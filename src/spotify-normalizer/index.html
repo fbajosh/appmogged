@@ -102,23 +102,38 @@
         <a href="#method" id="method-nav">Model &amp; data</a>
       </nav>
       <section class="report-section" id="listening" aria-labelledby="listening-title">
-        <h3 id="listening-title">Listening activity by month</h3>
+        <header class="report-section-heading">
+          <h3 id="listening-title">Listening activity by month</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="activity-charts"></div>
       </section>
       <section class="report-section" id="weekly-listening" aria-labelledby="weekly-listening-title">
-        <h3 id="weekly-listening-title">Listening activity by week</h3>
+        <header class="report-section-heading">
+          <h3 id="weekly-listening-title">Listening activity by week</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="weekly-charts"></div>
       </section>
       <section class="report-section" id="artists-albums" aria-labelledby="artists-albums-title">
-        <h3 id="artists-albums-title">Artists and albums</h3>
+        <header class="report-section-heading">
+          <h3 id="artists-albums-title">Artists and albums</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="catalog-charts"></div>
       </section>
       <section class="report-section" id="superlatives" aria-labelledby="superlatives-title" hidden>
-        <h3 id="superlatives-title">Superlatives</h3>
+        <header class="report-section-heading">
+          <h3 id="superlatives-title">Superlatives</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="metrics" id="superlative-metrics"></div>
       </section>
       <section class="report-section" id="discoveries" aria-labelledby="discoveries-title">
-        <h3 id="discoveries-title">Top tracks</h3>
+        <header class="report-section-heading">
+          <h3 id="discoveries-title">Top tracks</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="discovery-charts"></div>
         <div class="panel rankings">
           <div class="rankings-header">
@@ -132,7 +147,18 @@
           </div>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Ranked tracks">
             <table class="data-table">
-              <thead><tr><th scope="col">Rank</th><th scope="col">Track</th><th scope="col">Artist</th><th scope="col">Discovered</th><th id="observed-col" scope="col">Observed plays</th><th id="normalized-col" scope="col">First-year estimate</th><th id="explore-col" scope="col">History</th></tr></thead>
+              <thead>
+                <tr id="ranking-columns">
+                  <th scope="col" aria-sort="ascending"><button type="button" data-sort="rank">Rank</button></th>
+                  <th scope="col"><button type="button" data-sort="track">Track</button></th>
+                  <th scope="col"><button type="button" data-sort="artist">Artist</button></th>
+                  <th scope="col"><button type="button" data-sort="discovery">Discovered</button></th>
+                  <th scope="col"><button type="button" data-sort="observed">Observed plays</button></th>
+                  <th id="normalized-col" scope="col"><button id="normalized-label" type="button" data-sort="normalized">Normalized plays</button></th>
+                  <th scope="col"><button type="button" data-sort="duration">Total listening time</button></th>
+                  <th id="explore-col" scope="col">History</th>
+                </tr>
+              </thead>
               <tbody id="ranking"></tbody>
             </table>
           </div>
@@ -153,7 +179,10 @@
         </div>
       </dialog>
       <section class="report-section" id="rank-comparison" aria-labelledby="flow-title" hidden>
-        <h3 id="flow-title">How the rankings changed</h3>
+        <header class="report-section-heading">
+          <h3 id="flow-title">How the rankings changed</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="panel" id="flow-panel">
           <div class="flow-intro">
             <p class="muted">A change can come from extra listening after November 15, normalization, or the boost applied to tracks first discovered during the reporting year. Hover over a row to learn more about it, and click on a row to see additional charts for that track.</p>
@@ -212,15 +241,24 @@
         </div>
       </section>
       <section class="report-section" id="advanced-activity" aria-labelledby="advanced-activity-title" hidden>
-        <h3 id="advanced-activity-title">Advanced activity</h3>
+        <header class="report-section-heading">
+          <h3 id="advanced-activity-title">Advanced activity</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="listening-analytics"></div>
       </section>
       <section class="report-section" id="advanced-tracks" aria-labelledby="advanced-tracks-title" hidden>
-        <h3 id="advanced-tracks-title">Advanced tracks</h3>
+        <header class="report-section-heading">
+          <h3 id="advanced-tracks-title">Advanced tracks</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <div class="chart-grid" id="track-analytics"></div>
       </section>
       <section class="report-section" id="method" aria-labelledby="method-title">
-        <h3 id="method-title">Model &amp; data quality</h3>
+        <header class="report-section-heading">
+          <h3 id="method-title">Model &amp; data quality</h3>
+          <a href="#results-title" class="button button--ghost report-return">Return to top</a>
+        </header>
         <p id="validation-summary" class="muted" hidden></p>
         <div class="chart-grid" id="model-charts"></div>
         <div class="chart-grid analytics-grid" id="model-analytics"></div>

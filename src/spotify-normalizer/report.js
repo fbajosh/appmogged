@@ -472,8 +472,8 @@ export function renderReadout(result) {
 function renderSuperlatives(awards) {
   const host = document.getElementById("superlative-metrics");
   host.replaceChildren();
-  const add = (title, value, note, className = "") => {
-    const card = markup("article", `metric superlative ${className}`.trim());
+  const add = (title, value, note) => {
+    const card = markup("article", "metric superlative");
     card.append(markup("h4", "metric-title", title));
     const name = markup("div", "superlative-value");
     name.append(value);
@@ -497,13 +497,22 @@ function renderSuperlatives(awards) {
   const skipped = awards.mostSkipped;
   add("Most skipped song", skipped ? track(skipped) : "—",
     skipped ? trackNote(skipped, `${number.format(skipped.skips)} recorded skips`) : "No skips recorded this year.");
-  const { discoveries, established } = awards.rushmore;
-  if (discoveries.length || established.length) {
+  const { artists, listeningMs, totalMs } = awards.rushmore;
+  if (artists.length) {
+    const card = markup("article", "metric superlative superlative--wide");
     const list = markup("ul", "rushmore-list");
-    for (const [rows, label] of [[discoveries, "New discoveries"], [established, "Longtime favorites"]]) {
-      if (rows.length) list.append(markup("li", "", `${label}: ${rows.map((row) => row.artist).join(", ")}`));
+    list.append(...artists.map((artist) => markup("li", "", artist)));
+    card.append(markup("h4", "metric-title", "Artist Mount Rushmore"), list);
+    if (totalMs > 0) {
+      const disclosure = markup("details", "disclosure rushmore-share");
+      const subject = artists.length === 4 ? "These four artists" : artists.length === 1 ? "This artist" : "These artists";
+      disclosure.append(
+        markup("summary", "", `${subject} made up ${percentage.format(listeningMs / totalMs)} of your listening this year.`),
+        markup("p", "muted", `${number.format(listeningMs / 3600000)} of ${number.format(totalMs / 3600000)} hours listened.`),
+      );
+      card.append(disclosure);
     }
-    add("Artist Mount Rushmore", list, "Your most-played new artists and your lifetime favorites among this year’s top ten by listening time.", "superlative--wide");
+    host.append(card);
   }
 }
 
