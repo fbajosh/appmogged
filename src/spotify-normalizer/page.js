@@ -232,7 +232,7 @@ function renderTimeline() {
     return item;
   }));
   updateTimelineDensity();
-  set("timeline-note", plan.personalized ? "Incomplete years are excluded from model fitting."
+  set("timeline-note", plan.personalized ? "Incomplete years are excluded."
     : fullYears.length ? "Linear estimates. Personalized normalization requires four full years through the selected year."
       : "No full years in this export. The latest partial year is available as a linear preview.");
 }
@@ -266,7 +266,7 @@ function renderResult(value, session = null) {
   const tracks = raw ? value.rawTracks : value.tracks;
   const status = { validated: "Validated", provisional: "Provisional", insufficient: "Insufficient history", linear: "Linear estimates" }[value.validationStatus];
   set("results-title", `${value.reportingYear} Listening Report`);
-  set("model-summary", `Observed through ${value.observedThrough || date(value.observationCutoff)} · Discovery cutoff ${value.discoveryCutoffLabel} · ${value.timezone}`);
+  set("model-summary", `Observed through ${value.observedThrough || date(value.observationCutoff)}. Discovery cutoff ${value.discoveryCutoffLabel}`);
   set("validation-status", status);
   el("validation-status").dataset.status = value.validationStatus;
   set("ranking-title", raw ? "Calendar-year ranking" : linear ? `Top ${tracks.length} by linear estimate` : `Normalized top ${tracks.length}`);
