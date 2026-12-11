@@ -287,7 +287,7 @@ function renderResult(value) {
   show("explore-col", Boolean(value.visualizations));
   renderRanking(tracks, raw, Boolean(value.visualizations));
   show("results");
-  renderReadout(value);
+  renderReadout(value, { sample });
   unmountAnalytics?.();
   unmountAnalytics = mountAnalytics(value, openTrack);
   renderRankFlow(value, value.visualizations ? openTrack : undefined);

@@ -174,6 +174,18 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .superlative-value { margin-block: var(--cds-spacing-03); font-size: 1.2rem; line-height: 1.25; }
 .rushmore-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--cds-spacing-04); margin: var(--cds-spacing-05) 0; padding: 0; list-style: none; text-align: center; font-size: clamp(.875rem, 2vw, 1.2rem); }
 .rushmore-list li { margin: 0; }
+.rushmore-artist { display: flex; flex-direction: column; min-width: 0; }
+.rushmore-name { margin-block-end: var(--cds-spacing-03); }
+.rushmore-portrait { width: min(100%, 12rem); margin: 0 auto; }
+.rushmore-image-frame { position: relative; overflow: hidden; aspect-ratio: 1; background: var(--cds-layer-02); }
+.rushmore-placeholder { display: grid; height: 100%; place-items: center; color: var(--cds-text-secondary); font-size: clamp(1rem, 3vw, 2rem); }
+.rushmore-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.rushmore-image.is-loaded { opacity: 1; }
+.rushmore-credit { margin-block-start: .35rem; font-size: .6875rem; line-height: 1.4; overflow-wrap: anywhere; }
+@supports (grid-template-rows: subgrid) {
+  .rushmore-list { grid-template-rows: auto auto; row-gap: 0; }
+  .rushmore-list .rushmore-artist { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-items: start; }
+}
 .rushmore-share { border-top: 1px solid var(--cds-border-subtle-01); padding-block-start: var(--cds-spacing-04); font-size: .875rem; }
 .fallback-chart text { fill: var(--cds-text-secondary); font: 11px var(--appmogged-font); }
 .fallback-chart .gridline { stroke: var(--cds-border-subtle-01); stroke-width: 1; }

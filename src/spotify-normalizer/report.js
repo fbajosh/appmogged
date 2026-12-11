@@ -1,5 +1,6 @@
 import { spotifyTrackUrl, trackTitle } from "./spotify.js";
 import { createHoverTooltip } from "./hover-tooltip.js";
+import { artistPortrait } from "./artist-images.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const correlation = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
@@ -387,7 +388,7 @@ function chartPanel(spec, version) {
   return panel;
 }
 
-export function renderReadout(result) {
+export function renderReadout(result, { sample = false } = {}) {
   clearReport();
   const data = result.dashboard;
   const metrics = document.getElementById("report-metrics");
@@ -433,7 +434,7 @@ export function renderReadout(result) {
     for (const [title, value, description, note] of cards) {
       metrics.append(metric(title, value, description, note, bindTooltip));
     }
-    renderSuperlatives(activity.awards);
+    renderSuperlatives(activity.awards, sample);
   }
   document.getElementById("weekly-listening").hidden = !data.activity;
   const charts = chartSpecs(result);
@@ -469,7 +470,51 @@ export function renderReadout(result) {
   }
 }
 
-function renderSuperlatives(awards) {
+function portraitCard(artist, sample) {
+  const entry = markup("li", "rushmore-artist");
+  const figure = markup("figure", "rushmore-portrait");
+  const initials = artist.trim().split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
+  const placeholder = markup("div", "rushmore-placeholder", initials);
+  placeholder.setAttribute("aria-hidden", "true");
+  const imageFrame = markup("div", "rushmore-image-frame");
+  imageFrame.append(placeholder);
+  figure.append(imageFrame);
+  entry.append(markup("p", "rushmore-name", artist), figure);
+  if (sample) return entry;
+
+  artistPortrait(artist).then((portrait) => {
+    if (!portrait || !entry.isConnected) return;
+    const image = markup("img", "rushmore-image");
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.referrerPolicy = "no-referrer";
+    image.addEventListener("error", () => image.remove(), { once: true });
+    image.addEventListener("load", () => {
+      placeholder.hidden = true;
+      image.classList.add("is-loaded");
+      const caption = markup("figcaption", "rushmore-credit muted");
+      const source = markup("a", "", "Wikimedia Commons");
+      source.href = portrait.source;
+      if (portrait.credit) caption.append(`Photo by ${portrait.credit}. `);
+      caption.append(source, ", ");
+      if (portrait.terms) {
+        const license = markup("a", "", portrait.license);
+        license.href = portrait.terms;
+        caption.append(license);
+      } else {
+        caption.append(portrait.license);
+      }
+      caption.append(". Cropped to square.");
+      figure.append(caption);
+    }, { once: true });
+    imageFrame.append(image);
+    image.src = portrait.thumbnail;
+  });
+  return entry;
+}
+
+function renderSuperlatives(awards, sample) {
   const host = document.getElementById("superlative-metrics");
   host.replaceChildren();
   const add = (title, value, note) => {
@@ -501,7 +546,7 @@ function renderSuperlatives(awards) {
   if (artists.length) {
     const card = markup("article", "metric superlative superlative--wide");
     const list = markup("ul", "rushmore-list");
-    list.append(...artists.map((artist) => markup("li", "", artist)));
+    list.append(...artists.map((artist) => portraitCard(artist, sample)));
     card.append(markup("h4", "metric-title", "Artist Mount Rushmore"), list);
     if (totalMs > 0) {
       const subject = artists.length === 4 ? "These four artists" : artists.length === 1 ? "This artist" : "These artists";

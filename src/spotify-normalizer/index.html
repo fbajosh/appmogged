@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self' https://accounts.spotify.com https://api.spotify.com https://en.wikipedia.org/w/api.php https://commons.wikimedia.org/w/api.php; img-src 'self' https://upload.wikimedia.org/wikipedia/commons/ https://thumb.wikimedia.org/wikipedia/commons/; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Spotify Normalizer | AppMogged</title>
   <link rel="icon" href="/appmogged.svg">
   <link rel="preload" href="/spotify-normalizer/fonts/ubuntu-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -282,6 +282,7 @@
       </div>
       <section id="footer-privacy" aria-labelledby="privacy-toggle" hidden>
         <p>Your listening history and fitted model stay in this browser. If you export a playlist, you can copy the ranked Spotify track links and paste them into Soundiiz. Soundiiz handles the transfer to Spotify.</p>
+        <p>To show Artist Mount Rushmore photos, your browser sends up to four artist names to Wikipedia. It requests the matching images and license information from Wikimedia Commons. See the <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">Wikimedia privacy policy</a>.</p>
         <p>Soundiiz is an independent service. Its <a href="https://soundiiz.com/terms">privacy policy</a> explains how it handles data you share with it.</p>
       </section>
       <section id="footer-terms" aria-labelledby="terms-toggle" hidden>
