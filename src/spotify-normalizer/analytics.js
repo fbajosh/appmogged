@@ -1,5 +1,6 @@
 import { formatted, node, renderChart } from "./analytics-charts.js";
 import { diagnosticsCards, distributionCards } from "./analytics-priority-two.js";
+import { exploratoryCards } from "./analytics-priority-three.js";
 
 const MAX_POINTS = 1600;
 const TOP = 100;
@@ -273,6 +274,10 @@ export function mountAnalytics(result, openTrack) {
   for (const settings of distributionCards(data, result.timezone)) add(listening, ...settings);
   listening.lastElementChild.classList.add("chart-panel--wide");
   for (const settings of diagnosticsCards(data, openTrack)) add(models, ...settings);
+  const exploratory = exploratoryCards(data, result, openTrack);
+  for (const [section, charts] of [[listening, exploratory.listening], [tracks, exploratory.tracks], [models, exploratory.models]]) {
+    for (const settings of charts) add(section, ...settings);
+  }
   return () => {
     observer.disconnect();
     for (const chart of cards.values()) chart.cleanup();

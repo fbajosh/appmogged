@@ -34,7 +34,7 @@ function carbonTooltip(items, html, datum) {
 function drawCarbon(host, spec, carbon, colors, openTrack) {
   const Chart = { bubble: carbon.BubbleChart, scatter: carbon.ScatterChart,
     heatmap: carbon.HeatmapChart, area: carbon.StackedAreaChart, line: carbon.LineChart,
-    column: carbon.SimpleBarChart, boxplot: carbon.BoxplotChart }[spec.kind];
+    column: carbon.SimpleBarChart, boxplot: carbon.BoxplotChart, histogram: carbon.HistogramChart }[spec.kind];
   if (!Chart || spec.forceFallback) return null;
   const labels = ["heatmap", "area", "boxplot"].includes(spec.kind);
   const options = {
@@ -50,11 +50,15 @@ function drawCarbon(host, spec, carbon, colors, openTrack) {
         stacked: spec.kind === "area" },
     },
     tooltip: { enabled: spec.kind !== "column", showTotal: false, customHTML: carbonTooltip },
-    ...(spec.kind === "bubble" ? { bubble: { radiusMapsTo: "size", radiusLabel: "Trackplays", fillOpacity: .65 } } : {}),
+    ...(spec.kind === "bubble" ? { bubble: { radiusMapsTo: "size", radiusLabel: spec.sizeLabel ?? "Trackplays", fillOpacity: .65 } } : {}),
     ...(spec.kind === "heatmap" ? { heatmap: { colorLegend: { title: spec.unit } } } : {}),
     ...(spec.kind === "area" ? { curve: "curveLinear" } : {}),
   };
   if (spec.kind === "heatmap") options.heatmap.valueMapsTo = "value";
+  if (spec.kind === "histogram") {
+    options.axes.bottom.bins = spec.edges;
+    Object.assign(options.axes.left, { binned: true, stacked: true });
+  }
   const chart = new Chart(host, { data: spec.nativeData ?? spec.data, options });
   if (openTrack) chart.services.events.addEventListener("scatter-click", ({ detail }) => {
     const point = detail?.datum ?? detail?.data ?? detail;
@@ -97,8 +101,38 @@ function drawHeatmap(host, spec) {
   host.append(scroll);
 }
 
+function drawIntervals(host, spec, openTrack) {
+  const left = 205, right = 595, width = 620, rowHeight = 24;
+  const max = Math.max(1, ...spec.data.map((point) => Math.max(point.high, point.estimate, point.observed)));
+  const x = (value) => left + value / max * (right - left);
+  const axis = svgNode(host, "svg", { viewBox: `0 0 ${width} 34`, class: "analytics-svg analytics-interval-axis", "aria-hidden": "true" });
+  svgNode(axis, "text", { x: left, y: 12 }, "First-year trackplays");
+  for (let i = 0; i <= 4; i++) {
+    const value = max * i / 4;
+    svgNode(axis, "text", { x: x(value), y: 29, "text-anchor": "middle" }, formatted(value));
+  }
+  const scroll = node("div", null, "analytics-interval-scroll");
+  host.append(scroll);
+  const svg = svgNode(scroll, "svg", { viewBox: `0 0 ${width} ${rowHeight * spec.data.length}`, class: "analytics-svg",
+    role: "group", "aria-label": "Calibrated first-year prediction intervals by track" });
+  const bind = createHoverTooltip(host);
+  spec.data.forEach((point, index) => {
+    const y = (index + .5) * rowHeight;
+    const row = svgNode(svg, "g", { class: "analytics-selectable analytics-interval-row" });
+    svgNode(row, "rect", { x: 0, y: y - rowHeight / 2, width, height: rowHeight, fill: "transparent" });
+    const name = `#${point.rank} ${point.label}`;
+    svgNode(row, "text", { x: 6, y: y + 4 }, name.length > 28 ? name.slice(0, 27) + "…" : name);
+    svgNode(row, "line", { x1: x(point.low), x2: x(point.high), y1: y, y2: y, class: "analytics-interval-range" });
+    svgNode(row, "line", { x1: x(point.observed), x2: x(point.observed), y1: y - 7, y2: y + 7, class: "analytics-interval-observed" });
+    svgNode(row, "circle", { cx: x(point.estimate), cy: y, r: 4, class: "analytics-interval-estimate" });
+    bind(row, point.hint);
+    row.addEventListener("click", () => openTrack?.(point.id));
+  });
+}
+
 function drawFallback(host, spec, colors, openTrack) {
   if (spec.kind === "heatmap") return drawHeatmap(host, spec);
+  if (spec.kind === "interval") return drawIntervals(host, spec, openTrack);
   const { data, kind } = spec;
   const width = 600, height = spec.square ? 590 : 330;
   const left = 70, right = 580, top = 16, bottom = spec.square ? top + right - left : 270;
@@ -197,7 +231,10 @@ function drawFallback(host, spec, colors, openTrack) {
   const largest = Math.max(1, ...data.map(({ size }) => size ?? 0));
   for (const point of data) {
     const cx = x(point.x), cy = y(point.y);
-    const circle = kind === "column"
+    const circle = kind === "histogram"
+      ? svgNode(svg, "rect", { x: x(point.binStart), y: cy, width: Math.max(.5, x(point.binEnd) - x(point.binStart) - .5),
+          height: bottom - cy, fill: colors[point.group] })
+      : kind === "column"
       ? svgNode(svg, "rect", { x: cx - 2, y: cy, width: 4, height: bottom - cy, fill: colors[point.group] })
       : svgNode(svg, "circle", { cx, cy, r: kind === "bubble" ? Math.sqrt(point.size / largest) * 13 : 4,
           fill: colors[point.group], opacity: .75 });

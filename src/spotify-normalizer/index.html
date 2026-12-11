@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self'; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Spotify Normalizer | AppMogged</title>
   <link rel="icon" href="/appmogged.svg">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu+Sans:wght@600&amp;display=swap">
+  <link rel="preload" href="/spotify-normalizer/fonts/ubuntu-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/spotify-normalizer/page.css">
   <script type="module" src="/spotify-normalizer/page.js"></script>
 </head>
@@ -192,12 +192,25 @@
       <a id="playlist-link" target="_blank" rel="noopener noreferrer" hidden>Open playlist in Spotify</a>
     </section>
     <footer class="page-footer">
-      <details class="disclosure">
-        <summary>Privacy</summary>
+      <div class="footer-actions">
+        <button type="button" id="privacy-toggle" aria-expanded="false" aria-controls="footer-privacy">Privacy</button>
+        <button type="button" id="terms-toggle" aria-expanded="false" aria-controls="footer-terms">Terms</button>
+        <button type="button" id="acknowledgements-toggle" aria-expanded="false" aria-controls="footer-acknowledgements">Acknowledgements</button>
+        <a href="https://github.com/fbajosh/spotify-normalizer">Github</a>
+      </div>
+      <section id="footer-privacy" aria-labelledby="privacy-toggle" hidden>
         <p>Your listening history and fitted model stay in this browser. If you connect Spotify, Spotify receives the authorization request, approved playlist name, and track IDs. This tab temporarily stores the report so you can return from sign-in. Use Reset report to clear app data and <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Spotify’s app settings</a> to revoke access.</p>
         <p>AppMogged is independent of Spotify.</p>
-      </details>
-      <a class="footer-github" href="https://github.com/fbajosh/spotify-normalizer">Github</a>
+      </section>
+      <section id="footer-terms" aria-labelledby="terms-toggle" hidden>
+        <p>AppMogged does not collect your personal information or listening history. Your export is processed on your device. We may use <a href="https://developers.cloudflare.com/web-analytics/about/">Cloudflare Web Analytics</a> to measure site performance and Cloudflare security tools to help protect the site.</p>
+        <p>Use exports you own or have permission to use. Do not disrupt the service, bypass its safeguards, or use it for unlawful activity.</p>
+      </section>
+      <section id="footer-acknowledgements" aria-labelledby="acknowledgements-toggle" hidden>
+        <p>Charts use <a href="https://charts.carbondesignsystem.com/">IBM Carbon Charts</a> and the Carbon Design System. <a href="https://pyodide.org/">Pyodide</a> runs the analysis locally in your browser.</p>
+        <p>The report uses the Lorenz curve and Gini coefficient, Spearman and Kendall rank correlations, and Tukey’s boxplot convention.</p>
+        <p>Spotify and the Spotify logo are trademarks of Spotify AB. Spotify and its licensors own the applicable copyrights in the Spotify service and materials.</p>
+      </section>
     </footer>
   </main>
 </body>
