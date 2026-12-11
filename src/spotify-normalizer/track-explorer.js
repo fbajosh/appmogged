@@ -4,7 +4,7 @@ import { trackTitle } from "./spotify.js";
 function historyChart(track, mode, unit) {
   const lifetime = mode === "lifetime";
   const frequency = mode === "frequency";
-  const terminal = mode === "cumulative" && !track.complete && track.estimate != null;
+  const terminal = mode === "cumulative" && !track.complete && !track.returning && track.estimate != null;
   let total = 0;
   const rows = [];
   let xTick;
@@ -21,7 +21,7 @@ function historyChart(track, mode, unit) {
       total += count;
       const missing = track.gaps.some(({ start, end }) => start.slice(0, 7) <= period && period <= end.slice(0, 7));
       if (!missing) rows.push({ x: i, y: total, breakBefore: rows.at(-1)?.x < i - 1,
-        group: "Recorded plays", hint: `${period} · ${total} cumulative trackplays`, cells: [period, total] });
+        group: "Recorded plays", hint: `${period}, ${total} cumulative trackplays`, cells: [period, total] });
       start.setUTCMonth(start.getUTCMonth() + 1);
     }
     xTick = (value) => dates[Math.round(value)] ?? "";
@@ -41,13 +41,13 @@ function historyChart(track, mode, unit) {
       const value = frequency ? count : total;
       if (!missing) rows.push({ x: frequency ? (start + end) / 2 : end, y: value,
         breakBefore: rows.at(-1)?.x < start, group: "Recorded plays",
-        hint: `${formatted(start)}–${formatted(end)} days · ${value} ${frequency ? "" : "cumulative "}trackplays`,
+        hint: `${formatted(start)}–${formatted(end)} days, ${value} ${frequency ? "" : "cumulative "}trackplays`,
         cells: [`${formatted(start)}–${formatted(end)}`, value] });
     }
     xDomain = [0, terminal ? 365 : Math.max(1, track.age)];
     if (terminal) rows.push({ x: 365, y: track.estimate, group: "First-year estimate", terminal: true,
       interval: track.lower != null && track.upper != null ? [track.lower, track.upper] : undefined,
-      hint: `Day 365 estimate · ${formatted(track.estimate)} trackplays`,
+      hint: `Day 365 estimate, ${formatted(track.estimate)} trackplays`,
       cells: ["365 (estimate)", formatted(track.estimate)] });
   }
   const maxY = Math.max(1, ...rows.map((row) => Math.max(row.y, row.interval?.[1] ?? 0)));
@@ -93,9 +93,9 @@ export function createTrackExplorer(loadData) {
     }
     const heading = node("h4");
     heading.append(trackTitle(track.track || "Unknown track", track.spotifyUri));
-    const subtitle = node("p", [track.artist, track.album].filter(Boolean).join(" · "), "muted");
+    const subtitle = node("p", [track.artist, track.album].filter(Boolean).join(", "), "muted");
     const details = node("dl", null, "data-details");
-    const estimates = track.complete || track.estimate == null ? [] : [
+    const estimates = track.complete || track.returning || track.estimate == null ? [] : [
       ["Estimated first-year plays", formatted(track.estimate)],
       ...(track.lower == null || track.upper == null ? [] : [["Prediction interval", `${formatted(track.lower)}–${formatted(track.upper)}`]]),
     ];

@@ -54,13 +54,13 @@ export function chartSpecs(result) {
   const data = result.dashboard;
   if (!data) return { activity: [], discoveries: [], model: [] };
   const catalog = (rows, kind) => rows.map((row, i) => {
-    const label = kind === "Artist" ? row.artist : [row.album, row.artist].filter(Boolean).join(" · ");
+    const label = kind === "Artist" ? row.artist : [row.album, row.artist].filter(Boolean).join(", ");
     return point("Plays", String(i + 1), row.trackplays, label);
   }).filter(({ value }) => value > 0);
   const activity = [
-    { title: "Plays by month", description: "Calendar-year plays over 30 seconds. Only months covered by the export are shown.",
+    { title: "Plays by month", description: "Calendar-year plays over 30 seconds.",
       graph: "column", unit: "Plays", points: data.monthly.map((row) => point("Plays", months(row.month), row.plays)) },
-    { title: "Discoveries by month", description: "Tracks first played for more than 30 seconds this year, including discoveries deferred to next year.",
+    { title: "Discoveries by month", description: "Tracks first played for more than 30 seconds this year.",
       graph: "column", unit: "Tracks", points: data.monthly.map((row) => point("Discoveries", months(row.month), row.discoveries)) },
     { title: "Most-played artists", description: "Ranked by actual calendar-year plays.",
       graph: "bar", unit: "Plays", points: catalog(data.artists, "Artist") },
@@ -74,25 +74,25 @@ export function chartSpecs(result) {
       title: raw ? "Your most-played tracks" : "Observed vs. estimated plays",
       description: raw ? "Actual plays recorded in the selected calendar year."
         : result.validationStatus === "linear"
-          ? "Observed plays and first-year estimates based on each track’s observed daily play rate."
-          : "The top normalized tracks, comparing plays observed so far with the estimated first-year total.",
+          ? "Returning tracks keep their actual plays. New discoveries use a linear first-year estimate."
+          : "The top normalized tracks, with their observed plays and the projected full-year count.",
       graph: "bar", unit: "Plays", points: top.flatMap((row) => {
         const rank = String(row.normalized_rank ?? row.rank);
-        const label = [trackName(row), row.artist].filter(Boolean).join(" · ");
+        const label = [trackName(row), row.artist].filter(Boolean).join(", ");
         const uri = row.spotify_track_uri ?? row.canonical_track_id;
         return raw ? [point("Calendar-year plays", rank, row.trackplays, label, uri)] : [
           point("Observed", rank, row.observed_first_year_trackplays, label, uri),
-          point("First-year estimate", rank, row.projected_first_year_trackplays, label, uri),
+          point("Normalized plays", rank, row.projected_first_year_trackplays, label, uri),
         ];
       }),
     },
     { title: "Biggest ranking gains",
       description: data.rankGainMinDays
-        ? `Places gained over rank by observed plays. Tracks need qualifying plays on at least ${data.rankGainMinDays} different days.`
-        : "Places gained over rank by observed plays within the discovery cohort.",
+        ? `Places gained over rank by observed plays. Tracks need qualifying plays on at least ${data.rankGainMinDays} different days. These are likely missed in a standard annual Top 100 list.`
+        : "Places gained over rank by observed plays in the reporting year.",
       empty: !raw && data.rankGainMinDays ? "No tracks with enough listening history gained rank." : undefined,
       graph: "bar", unit: "Places gained", points: data.rankGains.map((row) =>
-        point("Places gained", String(row.rank), row.gain, [trackName(row), row.artist].filter(Boolean).join(" · "),
+        point("Places gained", String(row.rank), row.gain, [trackName(row), row.artist].filter(Boolean).join(", "),
           row.spotify_track_uri ?? result.tracks.find((track) => track.normalized_rank === row.rank)?.spotify_track_uri)) },
   ];
   if (discoveries.every((spec) => spec.points.length)) {
@@ -169,7 +169,7 @@ function drawFallback(container, spec, groups, categories, trackUris) {
       const center = margin.top + yStep * (i + .5) + (series - (groups.length - 1) / 2) * barThickness;
       const bar = add("rect", { x: scaleX(Math.min(0, value)), y: center - height / 2,
         width: Math.abs(scaleX(value) - scaleX(0)), height, class: `series-mark series-${series}` });
-      bindTooltip(bar, [label, groups.length > 1 ? group : "", formatValue(value, spec.format)].filter(Boolean).join(" · "));
+      bindTooltip(bar, [label, groups.length > 1 ? group : "", formatValue(value, spec.format)].filter(Boolean).join(", "));
     }
   } else {
     for (const value of ticks) {
@@ -193,7 +193,7 @@ function drawFallback(container, spec, groups, categories, trackUris) {
         const y = scaleY(value);
         const bar = add("rect", { x: x - xStep * .3, y, width: xStep * .6, height: Math.max(0, scaleY(0) - y),
           class: "series-mark series-0" });
-        bindTooltip(bar, `${categories.get(key)} · ${formatValue(value, spec.format)}`);
+        bindTooltip(bar, `${categories.get(key)}, ${formatValue(value, spec.format)}`);
         add("text", { x, y: height - 5, "text-anchor": "middle" }, categories.get(key));
       }
     }
@@ -225,19 +225,29 @@ function drawCarbon(host, spec, groups, categories, carbon) {
 
 function chartPanel(spec, version) {
   const panel = markup("article", "panel chart-panel");
-  panel.append(markup("h4", "", spec.title), markup("p", "chart-description muted", spec.description));
+  const heading = markup("header", "chart-heading");
+  heading.append(markup("h4", "", spec.title), markup("p", "chart-description muted", spec.description));
+  panel.append(heading);
   if (!spec.points.length) {
-    panel.append(markup("p", "muted", spec.empty));
+    panel.append(markup("p", "muted", spec.empty ?? "There is no data for this chart."));
     return panel;
   }
   const groups = [...new Set(spec.points.map(({ group }) => group))];
   const categories = new Map(spec.points.map(({ key, label }) => [key, label]));
+  if (spec.graph === "bar") {
+    const order = new Map(spec.points.filter((point) => point.group === groups.at(-1))
+      .map(({ key, value }) => [key, value]));
+    const sorted = [...categories].sort(([a], [b]) => (order.get(b) ?? 0) - (order.get(a) ?? 0));
+    categories.clear();
+    for (const entry of sorted) categories.set(...entry);
+  }
+  const footer = markup("div", "chart-footer");
   const trackUris = new Map(spec.points.filter(({ spotifyUri }) => spotifyTrackUrl(spotifyUri))
     .map(({ key, spotifyUri }) => [key, spotifyUri]));
   if (groups.length > 1) {
     const legend = markup("ul", "chart-legend");
     for (const [i, group] of groups.entries()) legend.append(markup("li", `series-${i}`, group));
-    panel.append(legend);
+    footer.append(legend);
   }
   const host = markup("div", "chart-host");
   if (!trackUris.size) host.setAttribute("aria-hidden", "true");
@@ -269,8 +279,9 @@ function chartPanel(spec, version) {
   }
   scroll.append(table);
   details.append(scroll);
-  panel.append(details);
-  if (trackUris.size) return panel;
+  footer.prepend(details);
+  panel.append(footer);
+  if (spec.graph === "bar" || trackUris.size) return panel;
   loadCarbon().then((carbon) => {
     if (!carbon || version !== generation || !host.isConnected) return;
     try {
@@ -305,7 +316,7 @@ export function renderReadout(result) {
     ["Time listened", `${number.format(data.listeningMs / 3600000)} h`, "All recorded music listening this year.",
       data.listeningMs / 3600000, previous?.listeningMs / 3600000, " h"],
     ["Discovery cohort", number.format(result.eligibleDiscoveries),
-      `Tracks assigned to this reporting year. ${number.format(data.carriedDiscoveries)} carried in · ${number.format(result.deferredDiscoveries)} deferred.`,
+      `Tracks first discovered in the reporting year.`,
       result.eligibleDiscoveries, previous?.eligibleDiscoveries],
     ["Returning listening", returningShare === null ? "—" : percentage.format(returningShare),
       "Share of plays from tracks discovered before January.", returningShare, previousShare, " pp"],
