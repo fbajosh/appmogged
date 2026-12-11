@@ -1,0 +1,267 @@
+import { createHoverTooltip } from "./hover-tooltip.js";
+import { loadCarbon } from "./report.js";
+
+const namespace = "http://www.w3.org/2000/svg";
+const palette = ["#ec407a", "#78a9ff", "#42be65", "#be95ff", "#ff832b", "#a8a8a8"];
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+export const formatted = (value) => number.format(value);
+
+export function node(tag, text, css) {
+  const element = document.createElement(tag);
+  if (text != null) element.textContent = text;
+  if (css) element.className = css;
+  return element;
+}
+
+function svgNode(parent, tag, attrs, text) {
+  const element = document.createElementNS(namespace, tag);
+  for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+  if (text !== undefined) element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+function escapedTooltip(text) {
+  return node("div", text, "analytics-carbon-tooltip").outerHTML;
+}
+
+function carbonTooltip(items, html, datum) {
+  const values = [datum, ...[].concat(items ?? [])];
+  const tooltip = values.find((item) => item?.hint)?.hint;
+  return tooltip ? escapedTooltip(tooltip) : html;
+}
+
+function drawCarbon(host, spec, carbon, colors, openTrack) {
+  const Chart = { bubble: carbon.BubbleChart, scatter: carbon.ScatterChart,
+    heatmap: carbon.HeatmapChart, area: carbon.StackedAreaChart, line: carbon.LineChart,
+    column: carbon.SimpleBarChart }[spec.kind];
+  if (!Chart || spec.forceFallback) return null;
+  const labels = ["heatmap", "area"].includes(spec.kind);
+  const options = {
+    theme: "g100", height: "330px", animations: false, toolbar: { enabled: false },
+    legend: { enabled: false }, color: { scale: colors },
+    axes: {
+      bottom: { mapsTo: "x", title: spec.xLabel, scaleType: labels ? "labels" : "linear",
+        domain: spec.xDomain, ticks: { formatter: spec.xTick ?? (labels ? String : formatted) },
+        thresholds: spec.xRef == null ? undefined : [{ value: spec.xRef }] },
+      left: { mapsTo: "y", title: spec.yLabel, scaleType: spec.kind === "heatmap" ? "labels" : "linear",
+        domain: spec.yDomain, ticks: { formatter: spec.yTick ?? (spec.kind === "heatmap" ? String : formatted) },
+        thresholds: spec.yRef == null ? undefined : [{ value: spec.yRef }],
+        stacked: spec.kind === "area" },
+    },
+    tooltip: { enabled: spec.kind !== "column", showTotal: false, customHTML: carbonTooltip },
+    ...(spec.kind === "bubble" ? { bubble: { radiusMapsTo: "size", radiusLabel: "Trackplays", fillOpacity: .65 } } : {}),
+    ...(spec.kind === "heatmap" ? { heatmap: { colorLegend: { title: spec.unit } } } : {}),
+    ...(spec.kind === "area" ? { curve: "curveLinear" } : {}),
+  };
+  if (spec.kind === "heatmap") options.heatmap.valueMapsTo = "value";
+  const chart = new Chart(host, { data: spec.data, options });
+  if (openTrack) chart.services.events.addEventListener("scatter-click", ({ detail }) => {
+    const point = detail?.datum ?? detail?.data ?? detail;
+    if (point?.id) openTrack(point.id, point.cutoff);
+  });
+  return chart;
+}
+
+function drawHeatmap(host, spec) {
+  const table = node("table", null, "data-table analytics-heatmap");
+  table.append(node("caption", `${spec.unit} by ${spec.xLabel.toLowerCase()}`));
+  const headers = table.createTHead().insertRow();
+  headers.append(node("th", "Discovery year"));
+  for (const column of spec.columns) headers.append(node("th", column));
+  const body = table.createTBody();
+  const bind = createHoverTooltip(host);
+  const entries = new Map(spec.data.map((row) => [`${row.y}/${row.x}`, row]));
+  const max = spec.unit === "Track retention" ? 100 : Math.max(1, ...spec.data.map((row) => row.value));
+  for (const cohort of spec.cohorts) {
+    const row = body.insertRow();
+    const heading = node("th", cohort);
+    heading.scope = "row";
+    row.append(heading);
+    for (const column of spec.columns) {
+      const entry = entries.get(`${cohort}/${column}`);
+      const cell = row.insertCell();
+      if (!entry) {
+        cell.textContent = "—";
+        cell.setAttribute("aria-label", "Unavailable");
+        continue;
+      }
+      cell.textContent = entry.cells.at(-1);
+      cell.style.setProperty("--heat", .18 + .62 * entry.value / max);
+      cell.className = "analytics-heat-cell";
+      bind(cell, entry.hint);
+    }
+  }
+  const scroll = node("div", null, "analytics-heat-scroll");
+  scroll.append(table);
+  host.append(scroll);
+}
+
+function drawFallback(host, spec, colors, openTrack) {
+  if (spec.kind === "heatmap") return drawHeatmap(host, spec);
+  const { data, kind } = spec;
+  const width = 600, height = 330;
+  const left = 70, right = 580, top = 16, bottom = 270;
+  const positions = spec.positions ?? [...new Set(data.map((point) => point.x))];
+  const positionIndex = new Map(positions.map((position, i) => [position, i]));
+  const [xmin, xmax] = spec.xDomain ?? [0, Math.max(1, ...data.map((p) => p.x))];
+  const [ymin, ymax] = spec.yDomain ?? [0, Math.max(1, ...data.map((p) => p.y))];
+  const x = (value) => left + (kind === "area" ? positionIndex.get(value) / Math.max(1, positions.length - 1) :
+    (value - xmin) / (xmax - xmin || 1)) * (right - left);
+  const y = (value) => bottom - (value - ymin) / (ymax - ymin || 1) * (bottom - top);
+  const bind = createHoverTooltip(host);
+  const svg = svgNode(host, "svg", { viewBox: `0 0 ${width} ${height}`, class: "analytics-svg", role: "group",
+    "aria-label": `${spec.xLabel} by ${spec.yLabel}` });
+  for (let i = 0; i <= 4; i++) {
+    const value = ymin + (ymax - ymin) * i / 4;
+    const line = y(value);
+    svgNode(svg, "line", { x1: left, y1: line, x2: right, y2: line, class: "analytics-gridline" });
+    svgNode(svg, "text", { x: left - 7, y: line + 4, "text-anchor": "end" }, (spec.yTick ?? formatted)(value));
+    const key = kind === "area" ? positions[Math.round((positions.length - 1) * i / 4)] : xmin + (xmax - xmin) * i / 4;
+    if (i && kind === "area" && key === positions[Math.round((positions.length - 1) * (i - 1) / 4)]) continue;
+    svgNode(svg, "text", { x: x(key), y: bottom + 18, "text-anchor": "middle" }, (spec.xTick ?? formatted)(key));
+  }
+  svgNode(svg, "text", { x: (left + right) / 2, y: bottom + 40, "text-anchor": "middle" }, spec.xLabel);
+  svgNode(svg, "text", { x: 15, y: (top + bottom) / 2, transform: `rotate(-90 15 ${(top + bottom) / 2})`,
+    "text-anchor": "middle" }, spec.yLabel);
+  if (spec.xRef != null) svgNode(svg, "line", { x1: x(spec.xRef), y1: top, x2: x(spec.xRef), y2: bottom, class: "analytics-reference" });
+  if (spec.yRef != null) svgNode(svg, "line", { x1: left, y1: y(spec.yRef), x2: right, y2: y(spec.yRef), class: "analytics-reference" });
+  if (kind === "area") {
+    const stacks = new Map(positions.map((period) => [period, 0]));
+    for (const group of Object.keys(colors)) {
+      const values = data.filter((point) => point.group === group);
+      let segment = [];
+      function paint() {
+        if (!segment.length) return;
+        if (segment.length === 1) {
+          const [point] = segment;
+          svgNode(svg, "rect", { x: point.x - 4, y: point.high, width: 8, height: point.low - point.high,
+            fill: colors[group], opacity: .7 });
+          segment = [];
+          return;
+        }
+        const edge = segment.map((p) => `${p.x},${p.high}`).concat(segment.toReversed().map((p) => `${p.x},${p.low}`));
+        svgNode(svg, "polygon", { points: edge.join(" "), fill: colors[group], opacity: .7 });
+        segment = [];
+      }
+      for (const point of values) {
+        if (segment.length && positionIndex.get(point.x) !== segment.at(-1).index + 1) paint();
+        const base = stacks.get(point.x);
+        stacks.set(point.x, base + point.y);
+        segment.push({ x: x(point.x), high: y(base + point.y), low: y(base), index: positionIndex.get(point.x) });
+      }
+      paint();
+    }
+    const hits = new Map();
+    for (const point of data) {
+      if (!hits.has(point.x)) hits.set(point.x, []);
+      hits.get(point.x).push(point.hint);
+    }
+    const hitWidth = (right - left) / Math.max(1, positions.length - 1);
+    for (const [period, tips] of hits) {
+      const hit = svgNode(svg, "rect", { x: x(period) - hitWidth / 2, y: top, width: hitWidth, height: bottom - top, fill: "transparent" });
+      bind(hit, tips.join("\n"));
+    }
+    return;
+  }
+  if (kind === "line") {
+    for (const group of Object.keys(colors)) {
+      const values = data.filter((point) => point.group === group && !point.terminal);
+      const path = values.map((p, i) => `${!i || p.breakBefore ? "M" : "L"}${x(p.x)},${y(p.y)}`).join(" ");
+      if (path) svgNode(svg, "path", { d: path, fill: "none", stroke: colors[group], "stroke-width": 2 });
+    }
+  }
+  const largest = Math.max(1, ...data.map(({ size }) => size ?? 0));
+  for (const point of data) {
+    const cx = x(point.x), cy = y(point.y);
+    const circle = kind === "column"
+      ? svgNode(svg, "rect", { x: cx - 2, y: cy, width: 4, height: bottom - cy, fill: colors[point.group] })
+      : svgNode(svg, "circle", { cx, cy, r: kind === "bubble" ? Math.sqrt(point.size / largest) * 13 : 4,
+          fill: colors[point.group], opacity: .75 });
+    if (point.interval) svgNode(svg, "line", { x1: cx, x2: cx, y1: y(point.interval[0]), y2: y(point.interval[1]),
+      stroke: colors[point.group], "stroke-width": 2, "pointer-events": "none" });
+    bind(circle, point.hint);
+    if (point.id && openTrack) {
+      circle.classList.add("analytics-selectable");
+      circle.addEventListener("click", () => openTrack(point.id, point.cutoff));
+    }
+  }
+}
+
+function dataTable(spec, openTrack) {
+  const details = node("details", null, "chart-data disclosure");
+  details.append(node("summary", "View chart data"));
+  const wrap = node("div", null, "table-scroll");
+  if (spec.kind === "heatmap") wrap.classList.add("analytics-cell-data");
+  const table = node("table", null, "data-table");
+  const header = table.createTHead().insertRow();
+  for (const label of spec.headers) {
+    const cell = node("th", label);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  let offset = 0;
+  const more = node("button", "Show more rows", "button button--ghost");
+  more.type = "button";
+  function appendRows() {
+    for (const point of spec.data.slice(offset, offset + 50)) {
+      const row = body.insertRow();
+      for (const [index, value] of point.cells.entries()) {
+        const cell = row.insertCell();
+        if (index === 0 && point.id && openTrack) {
+          const button = node("button", value, "button button--ghost analytics-track-button");
+          button.type = "button";
+          button.onclick = () => openTrack(point.id, point.cutoff);
+          cell.append(button);
+        } else cell.textContent = value;
+      }
+    }
+    offset += 50;
+    more.hidden = offset >= spec.data.length;
+  }
+  more.onclick = appendRows;
+  details.addEventListener("toggle", () => { if (details.open && offset === 0) appendRows(); });
+  wrap.append(table, more);
+  details.append(wrap);
+  return details;
+}
+
+export function renderChart(container, spec, openTrack) {
+  let active = true;
+  let chart;
+  container.replaceChildren();
+  if (!spec.data.length) {
+    container.append(node("p", spec.empty ?? "There is no data for this selection.", "muted"));
+    return () => {};
+  }
+  const groups = [...new Set(spec.data.map((point) => point.group).filter(Boolean))];
+  const colors = Object.fromEntries(groups.map((group, i) => [group, palette[i % palette.length]]));
+  if (spec.note) container.append(node("p", spec.note, "muted analytics-note"));
+  if (groups.length > 1 && spec.kind !== "heatmap") {
+    const legend = node("ul", null, "chart-legend");
+    legend.setAttribute("aria-label", "Chart series");
+    for (const group of groups) {
+      const item = node("li", group);
+      item.style.setProperty("--series-color", colors[group]);
+      legend.append(item);
+    }
+    container.append(legend);
+  }
+  const host = node("div", null, "analytics-chart");
+  container.append(host, dataTable(spec, openTrack));
+  drawFallback(host, spec, colors, openTrack);
+  if (!spec.forceFallback) loadCarbon().then((carbon) => {
+    if (!active || !host.isConnected || !carbon) return;
+    const nativeHost = node("div", null, "chart-host");
+    host.append(nativeHost);
+    try {
+      chart = drawCarbon(nativeHost, spec, carbon, colors, openTrack);
+      if (chart) host.replaceChildren(nativeHost);
+      else nativeHost.remove();
+    } catch {
+      nativeHost.remove();
+    }
+  });
+  return () => { active = false; chart?.destroy(); };
+}
