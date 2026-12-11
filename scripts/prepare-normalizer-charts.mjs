@@ -12,7 +12,7 @@ try {
     "--fetch-retries=0", "--save-exact", "@carbon/charts@1.27.27"], { stdio: "inherit" });
   const input = join(directory, "index.mjs");
   await writeFile(input, `
-import "@carbon/charts/dist/styles.css";
+import '@carbon/charts/styles.css';
 export { BoxplotChart, BubbleChart, GroupedBarChart, HeatmapChart, HistogramChart, LineChart, ScatterChart, SimpleBarChart, StackedAreaChart } from "@carbon/charts";
 `);
   const output = join(directory, "dist");
