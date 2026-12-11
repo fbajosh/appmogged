@@ -58,9 +58,9 @@ export function chartSpecs(result) {
     return point("Plays", String(i + 1), row.trackplays, label);
   }).filter(({ value }) => value > 0);
   const activity = [
-    { title: "Plays by month", description: "Calendar-year plays over 30 seconds. Only months covered by the export are shown.",
+    { title: "Plays by month", description: "Calendar-year plays over 30 seconds.",
       graph: "column", unit: "Plays", points: data.monthly.map((row) => point("Plays", months(row.month), row.plays)) },
-    { title: "Discoveries by month", description: "Tracks first played for more than 30 seconds this year, including discoveries deferred to next year.",
+    { title: "Discoveries by month", description: "Tracks first played for more than 30 seconds this year.",
       graph: "column", unit: "Tracks", points: data.monthly.map((row) => point("Discoveries", months(row.month), row.discoveries)) },
     { title: "Most-played artists", description: "Ranked by actual calendar-year plays.",
       graph: "bar", unit: "Plays", points: catalog(data.artists, "Artist") },
@@ -75,7 +75,7 @@ export function chartSpecs(result) {
       description: raw ? "Actual plays recorded in the selected calendar year."
         : result.validationStatus === "linear"
           ? "Observed plays and first-year estimates based on each track’s observed daily play rate."
-          : "The top normalized tracks, comparing plays observed so far with the estimated first-year total.",
+          : "The top normalized tracks, with their observed plays and the projected full-year count.",
       graph: "bar", unit: "Plays", points: top.flatMap((row) => {
         const rank = String(row.normalized_rank ?? row.rank);
         const label = [trackName(row), row.artist].filter(Boolean).join(" · ");
@@ -88,7 +88,7 @@ export function chartSpecs(result) {
     },
     { title: "Biggest ranking gains",
       description: data.rankGainMinDays
-        ? `Places gained over rank by observed plays. Tracks need qualifying plays on at least ${data.rankGainMinDays} different days.`
+        ? `Places gained over rank by observed plays. Tracks need qualifying plays on at least ${data.rankGainMinDays} different days These are likely missed in a standard annual Top 100 list.`
         : "Places gained over rank by observed plays within the discovery cohort.",
       empty: !raw && data.rankGainMinDays ? "No tracks with enough listening history gained rank." : undefined,
       graph: "bar", unit: "Places gained", points: data.rankGains.map((row) =>

@@ -23,17 +23,22 @@
     <div class="setup-grid">
       <section class="hero" aria-labelledby="hero-title">
         <h1 id="hero-title">Spotify<br>Normalizer</h1>
-        <p>Find the tracks you might have played most if each discovery had a full year in rotation. See how the estimates compare with the listening you actually did.</p>
+        <p>Discovered a new track late in the year that you love, but it didn't make your Top 100? But some song you barely listen to now did? That's because Top 100 plays in a year heavily favors songs discovered earlier in the year.</p>
+        <p>The Normalizer looks at your listening habits, and it projects where every song you listened to this year would be on your Top 100 if you had been listening to it since the beginning of the year.</p>
       </section>
       <details class="disclosure import-instructions">
         <summary>How to get your listening history</summary>
         <ol>
           <li>Open <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener noreferrer">Spotify Account Privacy</a>.</li>
-          <li>Under Download your data, request Extended streaming history.</li>
-          <li>Click request. Spotify will send you an email to confirm. You must confirm the request by clicking Confirm in the email</li>
-          <li>Spotify will begin collecting your data. They say it may take up to a month, but generally takes less than 24 hours</li>
-          <li>Keep an eye for the email with your data. It will include a link to download your data.</li>
-          <li>Upload the zip here. Your data stays on your computer - nothing is communicated back to AppMogged.</li>
+          <li>Scroll down to Download your data.</li>
+          <li> Check Select Extended streaming history. You can uncheck Select Account data; it won't be needed.</li>
+          <li>Click Request data.</li>
+          <li>Spotify will send you an email to confirm your request.</li>
+          <li>Click CONFIRM in the email from Spotify.</li>
+          <li>Spotify will begin collecting your history. They say it takes 30 days to prepare, but generally it will arrive in less than 24 hours.</li>
+          <li>Spotify will send you another email when preparation is complete. You have 14 days to follow the link in the email to download the files.</li>
+          <li>Follow the link to Download your data.</li>
+          <li>Upload the zip file here. Your data stays on your device, and nothing is communicated back to AppMogged.</li>
         </ol>
       </details>
       <div class="setup-controls">
@@ -117,7 +122,7 @@
         <h3 id="flow-title">How the rankings changed</h3>
         <div class="panel" id="flow-panel">
           <div class="flow-intro">
-            <p class="muted">Each line is one track. A change can come from extra listening after November 15, normalization, or which tracks qualify for the discovery cohort.</p>
+            <p class="muted">A change can come from extra listening after November 15, normalization, or which tracks qualify for the discovery cohort. Hover over a row to learn more about it, and click on a row to see additional charts for that track.</p>
             <button class="button button--secondary" id="flow-expand" type="button" aria-haspopup="dialog" aria-controls="flow-dialog" hidden>Expand chart</button>
           </div>
           <div id="flow-content" class="flow-content">

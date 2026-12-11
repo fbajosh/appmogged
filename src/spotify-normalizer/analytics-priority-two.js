@@ -217,6 +217,6 @@ export function rankScatter(links, totals, actualKey, normalizedKey, linear) {
   return { kind: "scatter", square: true, forceFallback: true, diagonal: [1, 100], xDomain: [1, 100], yDomain: [1, 100],
     xLabel: "Actual rank", yLabel, data: points, xTick: (v) => String(Math.round(v)), yTick: (v) => String(Math.round(v)),
     headers: ["Track", "Discovered", "Actual rank", yLabel, "Places gained", "Actual-window plays", "Estimated first-year plays"],
-    note: `Actual through ${dates[0]} · Estimates through ${dates[1]}. ${totals.shared} shared · ${totals.entered} entered · ${totals.exited} exited. Points below the diagonal gained rank.`,
+    note: `Actual through ${dates[0]}. Estimates through ${dates[1]}. ${totals.shared} shared, ${totals.entered} entered, ${totals.exited} exited. Points below the diagonal gained rank.`,
     empty: `No tracks appear on both sides of this comparison. ${totals.entered} entered · ${totals.exited} exited.` };
 }
