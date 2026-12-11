@@ -161,7 +161,10 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 .data-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cds-spacing-05); padding-bottom: var(--cds-spacing-05); }
 .data-details dt { color: var(--cds-text-secondary); font-size: .8rem; }
 .data-details dd { margin: .25rem 0 0; font-variant-numeric: tabular-nums; }
-.page-footer { margin-top: var(--cds-spacing-07); padding-bottom: var(--cds-spacing-07); color: var(--cds-text-secondary); font-size: .875rem; }
+.page-footer { display: grid; grid-template-columns: 6em 1fr; margin-top: var(--cds-spacing-07); padding-bottom: var(--cds-spacing-07); color: var(--cds-text-secondary); font-size: .875rem; }
+.page-footer details { grid-area: 1 / 1 / 2 / -1; }
+.page-footer summary { width: fit-content; }
+.footer-github { grid-area: 1 / 2; justify-self: start; align-self: start; padding-top: calc(1px + var(--cds-spacing-04)); }
 .page-footer p { max-width: 44rem; margin-bottom: var(--cds-spacing-03); }
 .callback-content { padding-block: var(--cds-spacing-09); }
 .callback-content p { margin-block: var(--cds-spacing-05); }
@@ -224,7 +227,7 @@ ul.notice { padding-inline-start: var(--cds-spacing-07); }
 body:has(.flow-dialog[open]) { overflow: hidden; }
 .flow-dialog-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--cds-spacing-03); padding: .25rem var(--cds-spacing-05); border-bottom: 1px solid var(--cds-border-subtle-01); }
 .flow-dialog-header h3 { font-size: 1.25rem; }
-.flow-dialog-header button { justify-self: end; }
+.flow-dialog-actions { justify-self: end; display: flex; flex-wrap: wrap; justify-content: end; }
 .flow-dialog-header .flow-legend { justify-content: center; margin: 0; gap: var(--cds-spacing-03) var(--cds-spacing-05); }
 .flow-dialog .flow-content { display: flex; flex: 1; flex-direction: column; gap: var(--cds-spacing-03); min-block-size: 0; padding-top: var(--cds-spacing-03); }
 .flow-dialog .flow-content > :not(.flow-chart) { flex: none; margin: 0 var(--cds-spacing-05); padding-bottom: 0; }
@@ -240,8 +243,7 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .flow-dialog :is(.flow-track, .flow-unranked)::after { content: ""; position: absolute; inset-inline-end: 0; inset-block-start: 50%; width: .75rem; height: 1px; background: var(--cds-border-strong-01); }
 .flow-dialog .flow-list:last-child :is(.flow-track, .flow-unranked)::after { inset-inline: 0 auto; }
 .flow-dialog .flow-unranked { color: transparent; font-size: 0; border: 0; }
-.flow-dialog .flow-unranked--outside::after { background: var(--cds-text-secondary); }
-.flow-dialog .flow-unranked--ineligible::after { background: transparent; border-top: 1px dashed var(--cds-text-secondary); }
+.flow-dialog .flow-unranked::after { background: var(--cds-text-secondary); }
 .flow-dialog .flow-track.flow-active::after { background: var(--cds-text-primary); }
 .flow-dialog .flow-name, .flow-dialog .flow-track:not(.flow-tick) .flow-rank { display: none; }
 .flow-dialog .flow-rank { position: absolute; inset-inline-start: .2rem; inset-block-start: 50%; transform: translateY(-50%); min-width: 0; font-size: .65rem; line-height: 1; }
@@ -270,9 +272,14 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 .analytics-note { margin-bottom: var(--cds-spacing-03); font-size: .8125rem; }
 .analytics-chart { min-width: 0; }
 .analytics-svg { display: block; width: 100%; min-height: 10rem; }
+.analytics-svg--square { max-width: 35rem; margin-inline: auto; }
 .analytics-svg text { fill: var(--cds-text-secondary); font: 12px var(--appmogged-font); }
 .analytics-gridline { stroke: var(--cds-border-subtle-01); }
 .analytics-reference { stroke: var(--cds-text-secondary); stroke-dasharray: 4 4; }
+.analytics-box { stroke: var(--chart-color-2); }
+.analytics-box rect { fill: var(--cds-layer-02); }
+.analytics-box circle { fill: var(--chart-color-2); opacity: .5; }
+.rank-scatter-panel { margin-top: var(--cds-spacing-05); }
 .analytics-selectable { cursor: pointer; }
 .analytics-heat-scroll { overflow: auto; }
 .analytics-heatmap { width: 100%; font-size: .75rem; border-collapse: separate; border-spacing: 2px; }

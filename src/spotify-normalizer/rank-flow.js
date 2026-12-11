@@ -1,21 +1,19 @@
 import { trackTitle } from "./spotify.js";
+import { renderChart } from "./analytics-charts.js";
+import { rankScatter } from "./analytics-priority-two.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const svgNS = "http://www.w3.org/2000/svg";
 const categories = { gain: "Gained rank", loss: "Lost rank", same: "Same rank", entered: "Entered", exited: "Exited" };
-const unranked = { outside: "Outside top 100", ineligible: "Ineligible or unobserved" };
 const fmt = (value) => value == null ? "—" : number.format(value);
+let disposeScatter;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-function missingKind(state) {
-  return state === "Outside the top 100" ? "outside" : "ineligible";
 }
 
 export function compareFlow(actual, normalized) {
@@ -83,6 +81,7 @@ function flowDescription(dataset) {
 
 export function renderRankFlow(result, openTrack) {
   const section = document.getElementById("rank-comparison");
+  disposeScatter?.();
   const datasets = result.rankingComparison;
   section.hidden = !datasets;
   if (!datasets) return;
@@ -108,17 +107,52 @@ export function renderRankFlow(result, openTrack) {
   const legend = document.getElementById("flow-legend");
   const details = document.getElementById("flow-track");
   const chart = document.getElementById("flow-chart");
+  const scatterPanel = document.getElementById("rank-scatter-panel");
+  const scatterHost = document.getElementById("rank-scatter");
+  scatterPanel.hidden = true;
+  scatterPanel.querySelector("h4").textContent = linear ? "Actual vs. linear estimate rank" : "Actual vs. normalized rank";
+  let scatterKey;
+  let scatterInput;
+  let scatterReady = false;
+  let clearScatter;
+  function drawScatter() {
+    if (!scatterInput || !scatterReady) return;
+    clearScatter?.();
+    const [links, totals, actualKey, normalizedKey] = scatterInput;
+    clearScatter = renderChart(scatterHost, rankScatter(links, totals, actualKey, normalizedKey, linear), openTrack);
+  }
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) {
+      observer.disconnect();
+      scatterReady = true;
+      drawScatter();
+    }
+  }, { rootMargin: "200px" });
+  observer.observe(scatterPanel);
+  disposeScatter = () => {
+    observer.disconnect();
+    clearScatter?.();
+    scatterHost.replaceChildren();
+  };
+  const explore = document.getElementById("flow-explore");
   let selected;
   let focused;
   let inlineScroll = 0;
+  let clearSelection = () => {};
 
   expand.onclick = () => {
     inlineScroll = chart.scrollTop;
     dialog.append(content);
-    dialog.querySelector("header").insertBefore(legend, document.getElementById("flow-close"));
+    dialog.querySelector("header").insertBefore(legend, explore.parentElement);
     dialog.showModal();
   };
   document.getElementById("flow-close").onclick = () => dialog.close();
+  dialog.oncancel = (event) => {
+    if (!selected) return;
+    event.preventDefault();
+    selected = focused = null;
+    clearSelection();
+  };
   dialog.onclose = () => {
     content.insertBefore(legend, chart);
     panel.append(content);
@@ -133,13 +167,23 @@ export function renderRankFlow(result, openTrack) {
     const metrics = document.getElementById("flow-metrics");
     metrics.replaceChildren();
     chart.replaceChildren();
+    clearSelection = () => {};
+    explore.hidden = true;
     expand.hidden = true;
     if (normalized.unavailable) {
+      scatterPanel.hidden = true;
       chart.append(element("p", "muted", "The actual rankings are available in the track list. Rank flow needs a fitted model."));
       renderDetails(details);
       return;
     }
     const { links, totals, overlap, meanDisplacement } = compareFlow(actual, normalized);
+    scatterPanel.hidden = false;
+    const key = `${actualSelect.value}/${normSelect.value}`;
+    if (key !== scatterKey) {
+      scatterKey = key;
+      scatterInput = [links, totals, actualSelect.value, normSelect.value];
+      drawScatter();
+    }
     for (const [label, value] of [
       ["Shared", totals.shared], ["Entered", totals.entered], ["Exited", totals.exited],
       ["Gained", totals.gain], ["Lost", totals.loss], ["Unchanged", totals.same],
@@ -164,19 +208,12 @@ export function renderRankFlow(result, openTrack) {
     middle.append(lanes);
     chart.append(left, middle, right);
     const graphHeight = Math.max(actual.tracks.length, normalized.tracks.length);
-    const leftMissing = new Map();
-    const rightMissing = new Map();
-    for (const link of visibleLinks) {
-      if (!link.a) leftMissing.set(missingKind(link.leftState), 0);
-      if (!link.b) rightMissing.set(missingKind(link.rightState), 0);
-    }
-    function addUnranked(list, groups, rankedLength) {
-      if (!groups.size) return;
+    const leftMissing = visibleLinks.some((link) => !link.a);
+    const rightMissing = visibleLinks.some((link) => !link.b);
+    function addUnranked(list, hasMissing, rankedLength) {
+      if (!hasMissing) return;
       for (let i = rankedLength; i < graphHeight; i++) list.append(element("div", "flow-blank"));
-      for (const [i, kind] of Object.keys(unranked).filter((item) => groups.has(item)).entries()) {
-        groups.set(kind, graphHeight + i);
-        list.append(element("div", `flow-unranked flow-unranked--${kind}`, unranked[kind]));
-      }
+      list.append(element("div", "flow-unranked", "Unranked"));
     }
     const byId = new Map(links.map((link) => [link.id, link]));
     if (!byId.has(selected)) selected = null;
@@ -186,6 +223,7 @@ export function renderRankFlow(result, openTrack) {
       marks.get(id).push(node);
     };
     function highlight(id) {
+      explore.hidden = !selected || !openTrack;
       chart.classList.toggle("flow-has-selection", Boolean(id));
       for (const [key, nodes] of marks) {
         for (const node of nodes) {
@@ -195,6 +233,14 @@ export function renderRankFlow(result, openTrack) {
       }
       renderDetails(details, byId.get(id));
     }
+    clearSelection = () => highlight(null);
+    function exploreTrack(id) {
+      const link = byId.get(id);
+      if (!link) return;
+      const key = link.b ? normSelect.value : actualSelect.value;
+      openTrack?.(id, key.endsWith("NOV") ? "nov" : "annual");
+    }
+    explore.onclick = () => exploreTrack(selected);
     function bind(node, id, control = node) {
       addMark(id, node);
       if (control !== node) addMark(id, control);
@@ -209,9 +255,7 @@ export function renderRankFlow(result, openTrack) {
       control.addEventListener("click", () => {
         selected = selected === id ? null : id;
         highlight(selected ?? focused);
-        const link = byId.get(id);
-        const key = link.b ? normSelect.value : actualSelect.value;
-        openTrack?.(id, key.endsWith("NOV") ? "nov" : "annual");
+        if (!dialog.open) exploreTrack(id);
       });
     }
     function addTracks(list, set) {
@@ -236,12 +280,12 @@ export function renderRankFlow(result, openTrack) {
     addTracks(right, normalized);
     addUnranked(left, leftMissing, actual.tracks.length);
     addUnranked(right, rightMissing, normalized.tracks.length);
-    const rowCount = graphHeight + Math.max(leftMissing.size, rightMissing.size);
+    const rowCount = graphHeight + Number(leftMissing || rightMissing);
     chart.style.setProperty("--flow-rows", rowCount);
     lanes.setAttribute("viewBox", `0 0 160 ${rowCount}`);
     for (const link of visibleLinks) {
-      const y1 = (link.a ? link.a.rank - 1 : leftMissing.get(missingKind(link.leftState))) + .5;
-      const y2 = (link.b ? link.b.rank - 1 : rightMissing.get(missingKind(link.rightState))) + .5;
+      const y1 = (link.a ? link.a.rank - 1 : graphHeight) + .5;
+      const y2 = (link.b ? link.b.rank - 1 : graphHeight) + .5;
       const path = document.createElementNS(svgNS, "path");
       path.setAttribute("d", `M 0 ${y1} C 72 ${y1}, 88 ${y2}, 160 ${y2}`);
       path.setAttribute("class", `flow-link flow-${link.category}`);

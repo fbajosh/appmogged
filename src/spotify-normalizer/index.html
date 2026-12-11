@@ -147,9 +147,16 @@
         <dialog class="flow-dialog" id="flow-dialog" aria-labelledby="flow-dialog-title">
           <header class="flow-dialog-header">
             <h3 id="flow-dialog-title">How the rankings changed</h3>
-            <button class="button button--ghost" id="flow-close" type="button" autofocus>Close expanded view</button>
+            <div class="flow-dialog-actions">
+              <button class="button button--ghost" id="flow-explore" type="button" hidden>Explore track</button>
+              <button class="button button--ghost" id="flow-close" type="button" autofocus>Close expanded view</button>
+            </div>
           </header>
         </dialog>
+        <article class="panel chart-panel rank-scatter-panel" id="rank-scatter-panel" hidden>
+          <h4>Actual vs. normalized rank</h4>
+          <div id="rank-scatter"></div>
+        </article>
       </section>
       <section class="report-section" id="advanced-activity" aria-labelledby="advanced-activity-title" hidden>
         <h3 id="advanced-activity-title">Advanced activity</h3>
@@ -163,6 +170,7 @@
         <h3 id="method-title">Model &amp; data quality</h3>
         <p id="validation-summary" class="muted" hidden></p>
         <div class="chart-grid" id="model-charts"></div>
+        <div class="chart-grid analytics-grid" id="model-analytics"></div>
         <details class="disclosure panel" id="data-coverage">
           <summary>Imported data and coverage</summary>
           <dl id="import-details" class="data-details"></dl>
@@ -189,6 +197,7 @@
         <p>Your listening history and fitted model stay in this browser. If you connect Spotify, Spotify receives the authorization request, approved playlist name, and track IDs. This tab temporarily stores the report so you can return from sign-in. Use Reset report to clear app data and <a href="https://www.spotify.com/account/apps/" target="_blank" rel="noopener noreferrer">Spotify’s app settings</a> to revoke access.</p>
         <p>AppMogged is independent of Spotify.</p>
       </details>
+      <a class="footer-github" href="https://github.com/fbajosh/spotify-normalizer">Github</a>
     </footer>
   </main>
 </body>
