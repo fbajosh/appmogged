@@ -24,7 +24,10 @@ export { BoxplotChart, BubbleChart, GroupedBarChart, HeatmapChart, HistogramChar
   });
   await mkdir(destination, { recursive: true });
   await cp(output, destination, { recursive: true });
-  await cp(join(directory, "node_modules/@carbon/charts/LICENSE"), join(destination, "LICENSE"));
+  await cp(
+    fileURLToPath(new URL("../licenses/carbon-charts-LICENSE.md", import.meta.url)),
+    join(destination, "LICENSE")
+  );
 } finally {
   await rm(directory, { recursive: true, force: true });
 }
