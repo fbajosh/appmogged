@@ -54,7 +54,8 @@ export async function startAuthorization(result, location = window.location, sto
   const previous = loadSession(storage);
   const resume = previous?.playlistId && previous?.phase === "created"
     ? { playlistId: previous.playlistId, phase: previous.phase, retryAt: previous.retryAt } : {};
-  saveSession({ result, expires: Date.now() + ttl, state, verifier, redirect, ...resume }, storage);
+  const { visualizations, ...playlistReport } = result;
+  saveSession({ result: playlistReport, expires: Date.now() + ttl, state, verifier, redirect, ...resume }, storage);
   const params = new URLSearchParams({
     client_id: clientId, response_type: "code", redirect_uri: redirect, scope: "playlist-modify-private",
     code_challenge_method: "S256", code_challenge: challenge, state,

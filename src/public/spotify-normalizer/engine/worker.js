@@ -62,6 +62,10 @@ self.onmessage = async ({ data }) => {
       py.globals.set("year", data.year);
       const result = await py.runPythonAsync("encode(session.normalize(year, report_progress))");
       self.postMessage({ id, result: JSON.parse(result) });
+    } else if (method === "track" && session) {
+      py.globals.set("request_json", JSON.stringify([data.trackId, data.cutoff]));
+      const result = await py.runPythonAsync("encode(session.explore_track(*json.loads(request_json)))");
+      self.postMessage({ id, result: JSON.parse(result) });
     }
   } catch (error) {
     let message = "The local engine could not process these files. Try a smaller export or reset and retry.";

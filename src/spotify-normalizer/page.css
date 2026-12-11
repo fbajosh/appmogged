@@ -262,3 +262,28 @@ body:has(.flow-dialog[open]) { overflow: hidden; }
 @media (max-width: 32rem) {
   .flow-dialog .flow-controls .field { flex-wrap: wrap; }
 }
+
+.analytics-grid { margin-top: var(--cds-spacing-05); }
+.analytics-controls { display: flex; flex-wrap: wrap; gap: var(--cds-spacing-03) var(--cds-spacing-05); margin-bottom: var(--cds-spacing-05); }
+.analytics-controls label { display: flex; flex: 1 1 8rem; flex-direction: column; gap: .25rem; font-size: .75rem; }
+.analytics-controls select { width: 100%; min-width: 0; min-height: 2.25rem; font-size: .8125rem; padding: .35rem .5rem; }
+.analytics-note { margin-bottom: var(--cds-spacing-03); font-size: .8125rem; }
+.analytics-chart { min-width: 0; }
+.analytics-svg { display: block; width: 100%; min-height: 10rem; }
+.analytics-svg text { fill: var(--cds-text-secondary); font: 12px var(--appmogged-font); }
+.analytics-gridline { stroke: var(--cds-border-subtle-01); }
+.analytics-reference { stroke: var(--cds-text-secondary); stroke-dasharray: 4 4; }
+.analytics-selectable { cursor: pointer; }
+.analytics-heat-scroll { overflow: auto; }
+.analytics-heatmap { width: 100%; font-size: .75rem; border-collapse: separate; border-spacing: 2px; }
+.analytics-heatmap caption { color: var(--cds-text-secondary); padding: .25rem; text-align: start; }
+.analytics-heatmap :is(th, td) { text-align: center; white-space: nowrap; padding: .35rem; }
+.analytics-heatmap .analytics-heat-cell { background: color-mix(in srgb, #864987 calc(var(--heat) * 100%), var(--cds-background)); }
+.analytics-track-button { min-height: auto; padding: .2rem .35rem; }
+.analytics-carbon-tooltip { padding: .375rem; white-space: pre-wrap; }
+.hover-tooltip { white-space: pre-line; }
+.track-explorer { width: min(54rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--cds-border-subtle-01); background: var(--cds-layer-01); color: var(--cds-text-primary); }
+.track-explorer::backdrop { background: #000a; }
+.track-explorer header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem var(--cds-spacing-05); border-bottom: 1px solid var(--cds-border-subtle-01); background: var(--cds-layer-01); }
+#track-explorer-content { padding: var(--cds-spacing-05); }
+#track-explorer-content .data-details { margin-block: var(--cds-spacing-05); }

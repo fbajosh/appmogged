@@ -1,4 +1,6 @@
 import { renderRankFlow } from "./rank-flow.js";
+import { mountAnalytics } from "./analytics.js";
+import { createTrackExplorer } from "./track-explorer.js";
 import { createHoverTooltip } from "./hover-tooltip.js";
 import { clearReport, renderReadout } from "./report.js";
 import { clearSession, createPlaylist, loadSession, orderedUris, spotifyEnabled, startAuthorization, trackTitle } from "./spotify.js";
@@ -18,6 +20,11 @@ let result;
 let ready = false;
 let historySummary;
 let spotifyBusy = false;
+let unmountAnalytics;
+const openTrack = createTrackExplorer((trackId, cutoff) => {
+  if (!ready || !worker || pending) throw new Error("Read your listening history to explore this track.");
+  return request("track", { trackId, cutoff });
+});
 
 function error(message = "") {
   set("error", message);
@@ -72,6 +79,7 @@ function request(method, payload) {
 function clearResults() {
   result = undefined;
   clearReport();
+  unmountAnalytics?.();
   el("ranking").replaceChildren();
   el("warnings").replaceChildren();
   show("results", false);
@@ -115,7 +123,7 @@ function selectFiles(selected) {
 }
 
 async function importFiles() {
-  if (spotifyBusy) return;
+  if (spotifyBusy || pending) return;
   error();
   clearResults();
   show("settings", false);
@@ -219,7 +227,7 @@ function renderTimeline() {
 }
 
 async function generate() {
-  if (!ready || spotifyBusy) return;
+  if (!ready || spotifyBusy || pending) return;
   error();
   clearResults();
   set("stage", "Preparing the selected year");
@@ -260,6 +268,7 @@ function renderResult(value, session = null) {
     return item;
   }));
   show("normalized-col", !raw);
+  show("explore-col", Boolean(value.visualizations));
   set("observed-col", raw ? "Calendar-year plays" : "Observed first-year plays");
   el("ranking").replaceChildren(...tracks.map((track) => {
     const row = document.createElement("tr");
@@ -268,11 +277,25 @@ function renderResult(value, session = null) {
     for (const field of [track.artist, track.discovery_date ?? date(track.discovery_utc),
       raw ? track.trackplays : track.observed_first_year_trackplays]) fieldCell(row, field);
     if (!raw) fieldCell(row, formatter.format(track.projected_first_year_trackplays));
+    if (value.visualizations) {
+      const button = document.createElement("button");
+      button.className = "button button--ghost analytics-track-button";
+      button.type = "button";
+      button.textContent = "Explore";
+      button.setAttribute("aria-label", `Explore ${track.track ?? "track"}`);
+      button.onclick = () => openTrack(track.canonical_track_id);
+      row.onclick = (event) => {
+        if (!event.target.closest("a, button")) openTrack(track.canonical_track_id);
+      };
+      row.insertCell().append(button);
+    }
     return row;
   }));
   show("results");
   renderReadout(value);
-  renderRankFlow(value);
+  unmountAnalytics?.();
+  unmountAnalytics = mountAnalytics(value, openTrack);
+  renderRankFlow(value, value.visualizations ? openTrack : undefined);
   show("flow-nav", Boolean(value.rankingComparison));
   show("reset");
   show("uris", !raw && orderedUris(value).length > 0);

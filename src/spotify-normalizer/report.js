@@ -27,7 +27,7 @@ let displayedCharts = [];
 let generation = 0;
 let carbonAssets;
 
-function loadCarbon() {
+export function loadCarbon() {
   if (!carbonAssets) {
     const css = new Promise((resolve, reject) => {
       const stylesheet = document.createElement("link");
@@ -86,7 +86,11 @@ export function chartSpecs(result) {
         ];
       }),
     },
-    { title: "Biggest ranking gains", description: "Places gained over rank by observed plays within the discovery cohort.",
+    { title: "Biggest ranking gains",
+      description: data.rankGainMinDays
+        ? `Places gained over rank by observed plays. Tracks need qualifying plays on at least ${data.rankGainMinDays} different days.`
+        : "Places gained over rank by observed plays within the discovery cohort.",
+      empty: !raw && data.rankGainMinDays ? "No tracks with enough listening history gained rank." : undefined,
       graph: "bar", unit: "Places gained", points: data.rankGains.map((row) =>
         point("Places gained", String(row.rank), row.gain, [trackName(row), row.artist].filter(Boolean).join(" · "),
           row.spotify_track_uri ?? result.tracks.find((track) => track.normalized_rank === row.rank)?.spotify_track_uri)) },
@@ -222,6 +226,10 @@ function drawCarbon(host, spec, groups, categories, carbon) {
 function chartPanel(spec, version) {
   const panel = markup("article", "panel chart-panel");
   panel.append(markup("h4", "", spec.title), markup("p", "chart-description muted", spec.description));
+  if (!spec.points.length) {
+    panel.append(markup("p", "muted", spec.empty));
+    return panel;
+  }
   const groups = [...new Set(spec.points.map(({ group }) => group))];
   const categories = new Map(spec.points.map(({ key, label }) => [key, label]));
   const trackUris = new Map(spec.points.filter(({ spotifyUri }) => spotifyTrackUrl(spotifyUri))
@@ -309,7 +317,7 @@ export function renderReadout(result) {
   }
   const charts = chartSpecs(result);
   for (const [key, id] of [["activity", "activity-charts"], ["discoveries", "discovery-charts"], ["model", "model-charts"]]) {
-    const panels = charts[key].filter((spec) => spec.points.length).map((spec) => chartPanel(spec, generation));
+    const panels = charts[key].filter((spec) => spec.points.length || spec.empty).map((spec) => chartPanel(spec, generation));
     if (panels.length % 2 === 1) panels.at(-1).classList.add("chart-panel--wide");
     document.getElementById(id).replaceChildren(...panels);
   }
