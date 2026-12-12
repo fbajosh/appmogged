@@ -3,6 +3,8 @@ import { createHoverTooltip } from "./hover-tooltip.js";
 import { artistPortrait } from "./artist-images.js";
 import { samplePortraits } from "./sample-portraits.js";
 import { unavatarArtwork } from "./unavatar.js";
+import { chartExportButton } from "./csv.js";
+import { barGradient } from "./bar-gradient.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const correlation = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
@@ -40,7 +42,8 @@ export function loadCarbon() {
       stylesheet.onerror = () => { stylesheet.remove(); reject(new Error("Carbon stylesheet unavailable")); };
       document.head.append(stylesheet);
     });
-    const url = "/spotify-normalizer/charts/carbon.mjs";
+    // Carbon is a prebuilt public asset. An absolute URL keeps Vite from adding ?import in dev.
+    const url = new URL("/spotify-normalizer/charts/carbon.mjs", window.location.origin).href;
     carbonAssets = Promise.all([css, import(/* @vite-ignore */ url)])
       .then(([, carbon]) => carbon).catch(() => null);
   }
@@ -190,6 +193,7 @@ function drawFallback(container, spec, groups, categories, trackUris) {
   const svg = document.createElementNS(svgNamespace, "svg");
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("class", "fallback-chart");
+  const fillBar = spec.graph === "line" ? null : barGradient(svg);
   const add = (name, attrs, text) => {
     const node = document.createElementNS(svgNamespace, name);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -219,8 +223,10 @@ function drawFallback(container, spec, groups, categories, trackUris) {
       const series = groups.indexOf(group);
       const height = barThickness - 2;
       const center = margin.top + yStep * (i + .5) + (series - (groups.length - 1) / 2) * barThickness;
-      const bar = add("rect", { x: scaleX(Math.min(0, value)), y: center - height / 2,
-        width: Math.abs(scaleX(value) - scaleX(0)), height, class: `series-mark series-${series}` });
+      const box = { x: scaleX(Math.min(0, value)), y: center - height / 2,
+        width: Math.abs(scaleX(value) - scaleX(0)), height };
+      const bar = add("rect", { ...box, class: `series-mark series-${series}` });
+      fillBar(bar, `var(--chart-color-${series + 1})`, box);
       bindTooltip(bar, [label, groups.length > 1 ? group : "", formatValue(value, spec.format)].filter(Boolean).join(", "));
     }
     for (const [key, value] of spec.references ?? []) {
@@ -253,8 +259,10 @@ function drawFallback(container, spec, groups, categories, trackUris) {
         const x = xFor(key);
         const y = scaleY(base + value);
         const series = groups.indexOf(group);
-        const bar = add("rect", { x: x - xStep * .35, y, width: xStep * .7, height: Math.max(0, scaleY(base) - y),
+        const box = { x: x - xStep * .35, y, width: xStep * .7, height: Math.max(0, scaleY(base) - y) };
+        const bar = add("rect", { ...box,
           class: `series-mark series-${series}${spec.stacked && series ? " series-additional" : ""}` });
+        fillBar(bar, spec.stacked && series ? "var(--chart-additional)" : `var(--chart-color-${series + 1})`, box);
         bindTooltip(bar, `${categories.get(key)}, ${group.toLowerCase()}: ${formatValue(value, spec.format)}`);
         if (spec.stacked) bases.set(key, base + value);
       }
@@ -308,6 +316,8 @@ function chartPanel(spec, version) {
     for (const entry of sorted) categories.set(...entry);
   }
   const footer = markup("div", "chart-footer");
+  const actions = markup("div", "chart-actions");
+  footer.append(actions);
   const trackUris = new Map(spec.points.filter(({ spotifyUri }) => spotifyTrackUrl(spotifyUri))
     .map(({ key, spotifyUri }) => [key, spotifyUri]));
   if (groups.length > 1 || spec.references?.size) {
@@ -319,62 +329,43 @@ function chartPanel(spec, version) {
     footer.append(legend);
   }
   const host = markup("div", "chart-host");
-  if (!trackUris.size) host.setAttribute("aria-hidden", "true");
+  if (!trackUris.size) {
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", spec.title);
+  }
   panel.append(host);
-  const details = markup("details", "chart-data disclosure");
-  details.append(markup("summary", "", "View chart data"));
-  const scroll = markup("div", "table-scroll");
-  scroll.tabIndex = 0;
-  scroll.setAttribute("role", "region");
-  scroll.setAttribute("aria-label", spec.title);
-  const table = markup("table", "data-table");
-  const thead = table.createTHead().insertRow();
   const period = spec.period === "week" ? "Week starting" : "Month";
   const headers = [spec.graph === "line" ? "Day" : spec.graph === "column" ? period : "Category", ...groups];
   if (spec.references?.size) headers.push(String(spec.previous));
-  for (const label of headers) {
-    const column = markup("th", "", label);
-    column.scope = "col";
-    thead.append(column);
-  }
   const byGroup = new Map(groups.map((group) => [group, new Map()]));
   for (const { group, key, value } of spec.points) byGroup.get(group).set(key, value);
-  const tbody = table.createTBody();
+  let visible;
   function drawRows(limit = categories.size) {
-    const visible = new Map([...categories].slice(0, limit));
+    visible = new Map([...categories].slice(0, limit));
     host.replaceChildren();
     drawFallback(host, { ...spec, points: spec.points.filter((p) => visible.has(p.key)) }, groups, visible, trackUris);
-    tbody.replaceChildren();
-    for (const [key, label] of visible) {
-      const row = tbody.insertRow();
-      row.insertCell().append(trackTitle(spec.period === "week" ? key : label, trackUris.get(key)));
-      for (const group of groups) {
-        const value = byGroup.get(group).get(key);
-        row.insertCell().textContent = value === undefined ? "—" : formatValue(value, spec.format);
-      }
-      if (spec.references?.size) {
-        const value = spec.references.get(key);
-        row.insertCell().textContent = value === undefined ? "—" : formatValue(value, spec.format);
-      }
-    }
   }
   drawRows(spec.limit);
   if (spec.limit && categories.size > spec.limit) {
-    const toggle = markup("button", "button button--ghost chart-more", "View more data");
+    const toggle = markup("button", "button button--ghost", "More");
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", `More rows for ${spec.title}`);
     toggle.addEventListener("click", () => {
       const expanded = toggle.getAttribute("aria-expanded") === "false";
       toggle.setAttribute("aria-expanded", String(expanded));
-      toggle.textContent = expanded ? "Show fewer rows" : "View more data";
+      toggle.textContent = expanded ? "Less" : "More";
+      toggle.setAttribute("aria-label", `${toggle.textContent} rows for ${spec.title}`);
       host.classList.toggle("chart-host--expanded", expanded);
       drawRows(expanded ? 30 : spec.limit);
     });
-    footer.append(toggle);
+    actions.append(toggle);
   }
-  scroll.append(table);
-  details.append(scroll);
-  footer.prepend(details);
+  actions.append(chartExportButton(spec.title, headers, () => [...visible].map(([key, label]) => {
+    const row = [spec.period === "week" || spec.graph === "line" ? key : label, ...groups.map((group) => byGroup.get(group).get(key))];
+    if (spec.references?.size) row.push(spec.references.get(key));
+    return row;
+  })));
   panel.append(footer);
   if (spec.graph !== "line" || trackUris.size) return panel;
   loadCarbon().then((carbon) => {
@@ -529,11 +520,11 @@ function portraitCard(artist, sample, samplePortrait) {
     image.addEventListener("load", () => {
       reveal(image);
       const caption = markup("figcaption", "rushmore-credit muted");
-      if (portrait.credit) caption.append(`Photo by ${portrait.credit}.`);
       const credits = markup("details", "rushmore-credit-details");
-      const summary = markup("summary", "", "Credits");
-      summary.setAttribute("aria-label", `Credits for ${portrait.subject ?? artist}’s photo`);
+      const summary = markup("summary", "", "Image credits");
+      summary.setAttribute("aria-label", `Image credits for ${portrait.subject ?? artist}’s photo`);
       const attribution = markup("p");
+      if (portrait.credit) attribution.append(`Photo by ${portrait.credit}. `);
       const source = markup("a", "", "Wikimedia Commons");
       source.href = portrait.source;
       attribution.append(source, ", ");

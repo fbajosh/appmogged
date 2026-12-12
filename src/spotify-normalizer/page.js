@@ -5,6 +5,7 @@ import { createHoverTooltip } from "./hover-tooltip.js";
 import { clearReport, renderReadout } from "./report.js";
 import { orderedUris, spotifyTrackUrl, trackTitle } from "./spotify.js";
 import { buildSampleHistory } from "./sample-history.js";
+import { downloadCsv } from "./csv.js";
 
 const el = (id) => document.getElementById(id);
 const set = (id, value) => { el(id).textContent = value; };
@@ -267,6 +268,18 @@ function fieldCell(row, value) {
   row.append(cell);
 }
 
+function reportWarnings(value) {
+  const warnings = [];
+  const fullYears = value.dashboard?.importSummary?.fullYears;
+  if (fullYears && !fullYears.includes(value.reportingYear)) {
+    warnings.push("The selected year is incomplete in this export.");
+  }
+  if (!value.tracks.length) {
+    warnings.push("No tracks have enough observed data for an estimated ranking.");
+  }
+  return warnings;
+}
+
 function renderResult(value) {
   result = value;
   const raw = !value.tracks.length;
@@ -278,7 +291,7 @@ function renderResult(value) {
   set("normalized-label", linear ? "Linear estimate" : "Normalized plays");
   set("ranking-description", raw ? "Ranked by actual plays in the selected calendar year."
     : "Tracks first discovered this year have their playcount extrapolated to a full year. Known tracks contribute as normal.");
-  el("warnings").replaceChildren(...value.warnings.map((message) => {
+  el("warnings").replaceChildren(...reportWarnings(value).map((message) => {
     const item = document.createElement("li");
     item.textContent = message;
     return item;
@@ -380,22 +393,6 @@ function renderRanking(tracks, raw, history) {
   draw();
 }
 
-function csvValue(value) {
-  const text = value == null ? "" : String(value);
-  // Spreadsheet apps may interpret user-supplied text as formulas.
-  const safe = typeof value === "string" && /^[\s]*[=+\-@]/.test(text) ? `'${text}` : text;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
-
-function download(filename, content, mime) {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 el("files").addEventListener("change", (event) => {
   selectFiles(Array.from(event.target.files));
   event.target.value = "";
@@ -447,10 +444,9 @@ el("csv").addEventListener("click", () => {
   rowFields.push(durationField);
   if (normalized || rows.some((row) => Object.hasOwn(row, uriField))) rowFields.push(uriField);
   const fields = ["reporting_year", "timezone", "ranking_type", "validation_status", "observation_cutoff", ...rowFields];
-  const csv = [fields, ...rows.map((row) => [result.reportingYear, result.timezone,
-    rankingType, result.validationStatus, result.observationCutoff, ...rowFields.map((field) => field === durationField ? listeningMs(row) / 1000 : row[field])])]
-    .map((line) => line.map(csvValue).join(",")).join("\r\n");
-  download(`${sample ? "sample-" : ""}${rankingType}-${result.reportingYear}.csv`, csv, "text/csv;charset=utf-8");
+  const data = rows.map((row) => [result.reportingYear, result.timezone,
+    rankingType, result.validationStatus, result.observationCutoff, ...rowFields.map((field) => field === durationField ? listeningMs(row) / 1000 : row[field])]);
+  downloadCsv(`${sample ? "sample-" : ""}${rankingType}-${result.reportingYear}.csv`, [fields, ...data]);
 });
 el("download-report").addEventListener("click", () => window.print());
 
