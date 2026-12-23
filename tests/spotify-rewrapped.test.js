@@ -109,3 +109,16 @@ test("raw-only report does not create an estimated plays series", async () => {
   assert.equal(specs.activity[0].points.length, 1);
   assert.equal(specs.model[0].points.length, 0);
 });
+
+test("normalized trackplays always show one decimal without changing observed counts", async () => {
+  const { formatNormalizedPlays } = await import("../src/spotify-rewrapped/format-plays.js");
+  const { rankScatter } = await import("../src/spotify-rewrapped/analytics-priority-two.js");
+  const decimal = new Intl.NumberFormat().formatToParts(1.5).find((part) => part.type === "decimal").value;
+  assert.equal(formatNormalizedPlays(0), `0${decimal}0`);
+  assert.equal(formatNormalizedPlays(12), `12${decimal}0`);
+  assert.equal(formatNormalizedPlays(12.34), `12${decimal}3`);
+  assert.equal(formatNormalizedPlays(null), "—");
+  const spec = rankScatter([{ id: "a", a: { rank: 2, score: 9 }, b: { rank: 1, score: 12 }, delta: 1, category: "gain" }],
+    { shared: 1, entered: 0, exited: 0 }, "ACTUAL_DEC", "NORM_DEC", false);
+  assert.deepEqual(spec.data[0].cells.slice(-2), ["9", `12${decimal}0`]);
+});

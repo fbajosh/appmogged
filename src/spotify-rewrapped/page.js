@@ -6,6 +6,7 @@ import { clearReport, renderReadout } from "./report.js";
 import { orderedUris, spotifyTrackUrl, trackTitle } from "./spotify.js";
 import { buildSampleHistory } from "./sample-history.js";
 import { downloadCsv } from "./csv.js";
+import { formatNormalizedPlays } from "./format-plays.js";
 
 const el = (id) => document.getElementById(id);
 const set = (id, value) => { el(id).textContent = value; };
@@ -364,7 +365,7 @@ function renderRanking(tracks, raw, history) {
       for (const field of ["artist", "discovery", "observed"]) fieldCell(row, columns[field](track));
       if (!raw) {
         const normalized = columns.normalized(track);
-        fieldCell(row, normalized == null ? null : formatter.format(normalized));
+        fieldCell(row, formatNormalizedPlays(normalized));
       }
       fieldCell(row, listeningTime(listeningMs(track)));
       if (history) {

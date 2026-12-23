@@ -1,5 +1,6 @@
 import { formatted, node, renderChart } from "./analytics-charts.js";
 import { trackTitle } from "./spotify.js";
+import { formatNormalizedPlays } from "./format-plays.js";
 
 function historyChart(track, mode, unit) {
   const lifetime = mode === "lifetime";
@@ -47,8 +48,8 @@ function historyChart(track, mode, unit) {
     xDomain = [0, terminal ? 365 : Math.max(1, track.age)];
     if (terminal) rows.push({ x: 365, y: track.estimate, group: "First-year estimate", terminal: true,
       interval: track.lower != null && track.upper != null ? [track.lower, track.upper] : undefined,
-      hint: `Day 365 estimate, ${formatted(track.estimate)} trackplays`,
-      cells: ["365 (estimate)", formatted(track.estimate)] });
+      hint: `Day 365 estimate, ${formatNormalizedPlays(track.estimate)} trackplays`,
+      cells: ["365 (estimate)", formatNormalizedPlays(track.estimate)] });
   }
   const maxY = Math.max(1, ...rows.map((row) => Math.max(row.y, row.interval?.[1] ?? 0)));
   return { kind: frequency ? "column" : "line", data: rows, xDomain, yDomain: [0, maxY], xTick,
@@ -96,8 +97,8 @@ export function createTrackExplorer(loadData) {
     const subtitle = node("p", [track.artist, track.album].filter(Boolean).join(", "), "muted");
     const details = node("dl", null, "data-details");
     const estimates = track.complete || track.returning || track.estimate == null ? [] : [
-      ["Estimated first-year plays", formatted(track.estimate)],
-      ...(track.lower == null || track.upper == null ? [] : [["Prediction interval", `${formatted(track.lower)}–${formatted(track.upper)}`]]),
+      ["Estimated first-year plays", formatNormalizedPlays(track.estimate)],
+      ...(track.lower == null || track.upper == null ? [] : [["Prediction interval", `${formatNormalizedPlays(track.lower)}–${formatNormalizedPlays(track.upper)}`]]),
     ];
     for (const [key, value] of [
       ["First exposure", track.firstExposure], ["Discovery", track.discovery],

@@ -1,6 +1,7 @@
 import { formatted, node, renderChart } from "./analytics-charts.js";
 import { diagnosticsCards, distributionCards } from "./analytics-priority-two.js";
 import { exploratoryCards } from "./analytics-priority-three.js";
+import { formatNormalizedPlays } from "./format-plays.js";
 
 const MAX_POINTS = 1600;
 const TOP = 100;
@@ -62,14 +63,15 @@ function discoveryBias(data, controls) {
     return { id: p.id, rank: p.rank, cutoff: controls.cutoff, x: Date.parse(p.discovery),
       y: multiplier ? p.multiplier : remaining, size: p.observed,
       group: p.rank <= TOP ? "Top 100" : "Other discoveries",
-      hint: `${label}, ${p.discovery}, ${formatted(p.age)} days observed, ${formatted(p.observed)} observed, ${formatted(p.estimate)} estimated, +${formatted(remaining)} remaining, ${formatted(p.multiplier)}×, rank ${p.rank}`,
-      cells: [label, p.discovery, formatted(p.age), p.observed, formatted(p.estimate), formatted(remaining), `${formatted(p.multiplier)}×`, p.rank] };
+      hint: `${label}, ${p.discovery}, ${formatted(p.age)} days observed, ${formatted(p.observed)} observed, ${formatNormalizedPlays(p.estimate)} estimated, +${formatNormalizedPlays(remaining)} remaining, ${formatted(p.multiplier)}×, rank ${p.rank}`,
+      cells: [label, p.discovery, formatted(p.age), p.observed, formatNormalizedPlays(p.estimate), formatNormalizedPlays(remaining), `${formatted(p.multiplier)}×`, p.rank] };
   });
   const dateTick = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
   const extent = points.reduce(([start, end], p) => [Math.min(p.x, start), Math.max(p.x, end)], [Infinity, -Infinity]);
   if (extent[0] === extent[1]) extent[1] += 86400000;
   return pointSpec({ kind: "bubble", xDomain: extent, xLabel: "Discovery date",
     yLabel: multiplier ? "Normalization multiplier" : "Additional estimated trackplays",
+    yTick: multiplier ? formatted : formatNormalizedPlays,
     xTick: (value) => dateTick.format(new Date(value)),
     headers: ["Track", "Discovery", "Age (days)", "Observed", "Estimated", "Remaining", "Multiplier", "Rank"],
     empty: "There are no eligible first-year estimates for this cutoff." }, points);

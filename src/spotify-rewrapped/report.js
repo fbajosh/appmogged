@@ -5,6 +5,7 @@ import { samplePortraits } from "./sample-portraits.js";
 import { unavatarArtwork } from "./unavatar.js";
 import { chartExportButton } from "./csv.js";
 import { barGradient } from "./bar-gradient.js";
+import { formatNormalizedPlays } from "./format-plays.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const correlation = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
@@ -159,7 +160,8 @@ function catalogPoints(rows, label, normalized = false) {
   ]);
 }
 
-function formatValue(value, format) {
+function formatValue(value, format, group) {
+  if (group === "Normalized plays" || group === "Additional projected plays") return formatNormalizedPlays(value);
   if (format === "fraction") return percentage.format(value);
   return (format === "correlation" ? correlation : number).format(value);
 }
@@ -227,7 +229,7 @@ function drawFallback(container, spec, groups, categories, trackUris) {
         width: Math.abs(scaleX(value) - scaleX(0)), height };
       const bar = add("rect", { ...box, class: `series-mark series-${series}` });
       fillBar(bar, `var(--chart-color-${series + 1})`, box);
-      bindTooltip(bar, [label, groups.length > 1 ? group : "", formatValue(value, spec.format)].filter(Boolean).join(", "));
+      bindTooltip(bar, [label, groups.length > 1 ? group : "", formatValue(value, spec.format, group)].filter(Boolean).join(", "));
     }
     for (const [key, value] of spec.references ?? []) {
       if (!indexByCategory.has(key)) continue;
@@ -263,7 +265,7 @@ function drawFallback(container, spec, groups, categories, trackUris) {
         const bar = add("rect", { ...box,
           class: `series-mark series-${series}${spec.stacked && series ? " series-additional" : ""}` });
         fillBar(bar, spec.stacked && series ? "var(--chart-additional)" : `var(--chart-color-${series + 1})`, box);
-        bindTooltip(bar, `${categories.get(key)}, ${group.toLowerCase()}: ${formatValue(value, spec.format)}`);
+        bindTooltip(bar, `${categories.get(key)}, ${group.toLowerCase()}: ${formatValue(value, spec.format, group)}`);
         if (spec.stacked) bases.set(key, base + value);
       }
       const stride = spec.period === "week" ? Math.ceil(categories.size / 9) : 1;
