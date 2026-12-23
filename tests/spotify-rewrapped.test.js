@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createHash } from "node:crypto";
 import {
   createPlaylist, finishAuthorization, loadSession, orderedUris, saveSession, startAuthorization,
-} from "../src/spotify-normalizer/spotify.js";
+} from "../src/spotify-rewrapped/spotify.js";
 
 const result = { reportingYear: 2026, tracks: [
   { spotify_track_uri: "spotify:track:A" }, { spotify_track_uri: "spotify:track:B" },
@@ -22,7 +22,7 @@ const active = () => {
 
 test("sign-in uses S256, exact callback and private scope; a valid callback exchanges the code once", async () => {
   const storage = browserStorage();
-  const url = new URL(await startAuthorization(result, new URL("https://appmogged.com/spotify-normalizer/"), storage));
+  const url = new URL(await startAuthorization(result, new URL("https://appmogged.com/spotify-rewrapped/"), storage));
   const session = loadSession(storage);
   assert.equal(url.searchParams.get("scope"), "playlist-modify-private");
   assert.equal(url.searchParams.get("redirect_uri"), "https://appmogged.com/spotify-normalizer/callback");
@@ -46,7 +46,7 @@ test("sign-in uses S256, exact callback and private scope; a valid callback exch
 test("mismatched callback and declined consent leave the result available", async () => {
   for (const decline of [false, true]) {
     const storage = browserStorage();
-    await startAuthorization(result, new URL("http://127.0.0.1:4173/spotify-normalizer/"), storage);
+    await startAuthorization(result, new URL("http://127.0.0.1:4173/spotify-rewrapped/"), storage);
     const session = loadSession(storage);
     const params = new URLSearchParams({ state: decline ? session.state : "bad", error: "access_denied" });
     await finishAuthorization(params, storage, () => assert.fail("unexpected token exchange"));
@@ -88,7 +88,7 @@ test("an ambiguous create failure blocks duplicate playlist attempts", async () 
 });
 
 test("rank flow links canonical IDs and calculates displacement for shared tracks only", async () => {
-  const { compareFlow } = await import("../src/spotify-normalizer/rank-flow.js");
+  const { compareFlow } = await import("../src/spotify-rewrapped/rank-flow.js");
   const rows = (ids) => ids.map((id, i) => ({ id, rank: i + 1, track: "Same title" }));
   const output = compareFlow({ tracks: rows(["a", "b", "c", "e"]), states: { d: "Outside the top 100" } },
     { tracks: rows(["b", "a", "c", "d"]), states: { e: "Outside this year's discovery cohort" } });
@@ -100,7 +100,7 @@ test("rank flow links canonical IDs and calculates displacement for shared track
 });
 
 test("raw-only report does not create an estimated plays series", async () => {
-  const { chartSpecs } = await import("../src/spotify-normalizer/report.js");
+  const { chartSpecs } = await import("../src/spotify-rewrapped/report.js");
   const specs = chartSpecs({ tracks: [], rawTracks: [{ rank: 1, track: "Example", trackplays: 8 }],
     dashboard: { monthly: [{ month: 2, plays: 8, discoveries: 1 }], artists: [], albums: [],
       rankGains: [], lifecycle: [], benchmarks: [] } });

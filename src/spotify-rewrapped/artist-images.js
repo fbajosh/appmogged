@@ -63,7 +63,7 @@ async function fetchForBrowser(input, options) {
 }
 
 const client = createWikidataMusiciansClient({
-  userAgent: "AppMoggedSpotifyNormalizer/1.0 (https://appmogged.com/spotify-normalizer/)",
+  userAgent: "AppMoggedSpotifyRewrapped/1.0 (https://appmogged.com/spotify-rewrapped/)",
   timeoutMs: 8000,
   cacheTtlMs: 0,
   fetcher: fetchForBrowser,

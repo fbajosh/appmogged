@@ -58,7 +58,7 @@ jobs:
       - name: Test the website
         run: npm test
 
-      - name: Stage the Spotify Normalizer runtime
+      - name: Stage the Spotify Rewrapped runtime
         run: npm run prepare:normalizer
 
       - name: Test the staged WebAssembly engine

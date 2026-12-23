@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 const directory = await mkdtemp(join(tmpdir(), "appmogged-carbon-"));
-const destination = fileURLToPath(new URL("../src/public/spotify-normalizer/charts/", import.meta.url));
+const destination = fileURLToPath(new URL("../src/public/spotify-rewrapped/charts/", import.meta.url));
 try {
   execFileSync("npm", ["install", "--prefix", directory, "--ignore-scripts", "--no-fund", "--no-audit",
     "--fetch-retries=0", "--save-exact", "@carbon/charts@1.27.27"], { stdio: "inherit" });

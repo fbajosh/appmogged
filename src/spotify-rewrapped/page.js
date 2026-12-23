@@ -65,7 +65,7 @@ function stopWorker() {
 
 function request(method, payload) {
   if (!worker) {
-    worker = new Worker("/spotify-normalizer/engine/worker.js", { name: "spotify-normalizer", type: "module" });
+    worker = new Worker("/spotify-rewrapped/engine/worker.js", { name: "spotify-rewrapped", type: "module" });
     worker.onmessage = ({ data }) => {
       if (!pending || data.id !== pending.id) return;
       if (data.stage) {
