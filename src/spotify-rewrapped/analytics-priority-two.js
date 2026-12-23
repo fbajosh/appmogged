@@ -1,4 +1,5 @@
 import { formatted } from "./analytics-charts.js";
+import { formatNormalizedPlays } from "./format-plays.js";
 
 const percent = (value) => `${formatted(value)}%`;
 const hours = (ms) => `${formatted(ms / 3600000)} h`;
@@ -26,7 +27,8 @@ function predictionSpec(diagnostics, controls) {
   return {
     kind: "scatter", square: true, diagonal: [0, high], forceFallback: true,
     xDomain: [0, high], yDomain: [0, high],
-    xLabel: "Actual first-year trackplays", yLabel: "Predicted first-year trackplays", xTick: tick, yTick: tick,
+    xLabel: "Actual first-year trackplays", yLabel: "Predicted first-year trackplays", xTick: tick,
+    yTick: log ? (value) => formatNormalizedPlays(Math.expm1(value)) : formatNormalizedPlays,
     empty: unavailable,
     note: [summary && `${formatted(summary.n)} evaluated tracks${points.length < summary.n ? `, ${formatted(points.length)} shown` : ""}, Mean absolute error ${metricText(summary.mae)}, Mean signed error ${metricText(summary.bias)}, Spearman ${metricText(summary.spearman)}, Top-100 overlap ${metricText(summary.top100, percentFraction)}.`,
       "The diagonal shows a perfect prediction. Points above it were overpredicted.",
@@ -37,10 +39,10 @@ function predictionSpec(diagnostics, controls) {
       const metadata = dataset.metadata[id];
       const label = [metadata.track || "Unknown track", metadata.artist].filter(Boolean).join(", ");
       const error = Math.abs(actual - prediction);
-      const interval = lower == null ? "—" : `${formatted(lower)}–${formatted(upper)}`;
+      const interval = lower == null ? "—" : `${formatNormalizedPlays(lower)}–${formatNormalizedPlays(upper)}`;
       return { id, x: scale(actual), y: scale(prediction), group: groupLabels[method],
-        cells: [label, observed, actual, formatted(prediction), formatted(error), interval],
-        hint: `${label}, ${observed} observed, ${actual} actual, ${formatted(prediction)} predicted, ${formatted(error)} absolute error, interval ${interval}` };
+        cells: [label, observed, actual, formatNormalizedPlays(prediction), formatted(error), interval],
+        hint: `${label}, ${observed} observed, ${actual} actual, ${formatNormalizedPlays(prediction)} predicted, ${formatted(error)} absolute error, interval ${interval}` };
     }),
   };
 }
@@ -236,8 +238,8 @@ export function rankScatter(links, totals, actualKey, normalizedKey, linear) {
     const name = [b.track || a.track || "Unknown track", b.artist || a.artist].filter(Boolean).join(", ");
     const discovery = (b.discovery ?? a.discovery)?.slice(0, 10) ?? "—";
     return { id, x: a.rank, y: b.rank, group: labels[category], cutoff: normalizedKey.endsWith("NOV") ? "nov" : "annual",
-      hint: `${name}, ${discovery}, actual rank ${a.rank}, estimated rank ${b.rank}, ${delta > 0 ? "+" : ""}${delta} places, ${formatted(a.score)} actual-window plays, ${formatted(b.score)} normalized plays`,
-      cells: [name, discovery, a.rank, b.rank, delta, formatted(a.score), formatted(b.score)] };
+      hint: `${name}, ${discovery}, actual rank ${a.rank}, estimated rank ${b.rank}, ${delta > 0 ? "+" : ""}${delta} places, ${formatted(a.score)} actual-window plays, ${formatNormalizedPlays(b.score)} normalized plays`,
+      cells: [name, discovery, a.rank, b.rank, delta, formatted(a.score), formatNormalizedPlays(b.score)] };
   });
   const dates = [actualKey, normalizedKey].map((key) => key.endsWith("NOV") ? "November 15" : "December 31");
   return { kind: "scatter", forceFallback: true, diagonal: [1, 100], xDomain: [1, 100], yDomain: [1, 100],

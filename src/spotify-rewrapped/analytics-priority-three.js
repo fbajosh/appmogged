@@ -1,4 +1,5 @@
 import { formatted } from "./analytics-charts.js";
+import { formatNormalizedPlays } from "./format-plays.js";
 
 const percent = (fraction) => `${formatted(fraction * 100)}%`;
 const hours = (ms) => `${formatted(ms / 3600000)} h`;
@@ -139,8 +140,8 @@ export function uncertainty(result, controls) {
     const low = row.lower_trackplays, high = row.upper_trackplays;
     const estimate = row.projected_first_year_trackplays, observed = row.observed_first_year_trackplays;
     return { id: row.canonical_track_id, label, rank: row.normalized_rank, low, high, estimate, observed, age: row.track_age_days,
-      hint: `#${row.normalized_rank} ${label}, ${formatted(observed)} observed, ${formatted(estimate)} estimated, interval ${formatted(low)}–${formatted(high)}, ${formatted(row.track_age_days)} days observed`,
-      cells: [label, row.normalized_rank, observed, formatted(estimate), formatted(low), formatted(high), formatted(row.track_age_days)] };
+      hint: `#${row.normalized_rank} ${label}, ${formatted(observed)} observed, ${formatNormalizedPlays(estimate)} estimated, interval ${formatNormalizedPlays(low)}–${formatNormalizedPlays(high)}, ${formatted(row.track_age_days)} days observed`,
+      cells: [label, row.normalized_rank, observed, formatNormalizedPlays(estimate), formatNormalizedPlays(low), formatNormalizedPlays(high), formatted(row.track_age_days)] };
   });
   const confidence = result.validation?.intervalTarget;
   return {
@@ -159,7 +160,7 @@ function uncertaintyByAge(result) {
     return {
       id: interval.id, x, y, group: "Projected tracks",
       hint: `${interval.label}: ${formatted(x)} days observed, interval width ${formatted(y)}% of estimate`,
-      cells: [interval.label, formatted(x), formatted(interval.estimate), `${formatted(y)}%`],
+      cells: [interval.label, formatted(x), formatNormalizedPlays(interval.estimate), `${formatted(y)}%`],
     };
   });
   return { kind: "scatter", data: points,

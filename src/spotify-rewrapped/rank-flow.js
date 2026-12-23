@@ -1,6 +1,7 @@
 import { trackTitle } from "./spotify.js";
 import { renderChart } from "./analytics-charts.js";
 import { rankMovement, rankScatter } from "./analytics-priority-two.js";
+import { formatNormalizedPlays } from "./format-plays.js";
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
@@ -61,7 +62,7 @@ function renderDetails(node, link) {
   appendDetail(details, "Rank change", link.delta == null ? categories[link.category]
     : link.delta === 0 ? "Unchanged" : `${link.delta > 0 ? "+" : "−"}${fmt(Math.abs(link.delta))} places`);
   appendDetail(details, "Actual trackplays", fmt(link.a?.score));
-  appendDetail(details, "Normalized plays", fmt(link.b?.score));
+  appendDetail(details, "Normalized plays", formatNormalizedPlays(link.b?.score));
   appendDetail(details, "Normalization multiplier", link.b?.multiplier == null ? "—" : `${fmt(link.b.multiplier)}×`);
   appendDetail(details, "Normalized eligibility", link.rightState ?? "—");
   node.replaceChildren(title, details);
