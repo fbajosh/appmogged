@@ -37,13 +37,13 @@ export function loadCarbon() {
     const css = new Promise((resolve, reject) => {
       const stylesheet = document.createElement("link");
       stylesheet.rel = "stylesheet";
-      stylesheet.href = "/spotify-normalizer/charts/carbon.css";
+      stylesheet.href = "/spotify-rewrapped/charts/carbon.css";
       stylesheet.onload = resolve;
       stylesheet.onerror = () => { stylesheet.remove(); reject(new Error("Carbon stylesheet unavailable")); };
       document.head.append(stylesheet);
     });
     // Carbon is a prebuilt public asset. An absolute URL keeps Vite from adding ?import in dev.
-    const url = new URL("/spotify-normalizer/charts/carbon.mjs", window.location.origin).href;
+    const url = new URL("/spotify-rewrapped/charts/carbon.mjs", window.location.origin).href;
     carbonAssets = Promise.all([css, import(/* @vite-ignore */ url)])
       .then(([, carbon]) => carbon).catch(() => null);
   }

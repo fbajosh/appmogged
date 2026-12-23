@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-const runtime = new URL("../src/public/spotify-normalizer/runtime/", import.meta.url);
+const runtime = new URL("../src/public/spotify-rewrapped/runtime/", import.meta.url);
 const { loadPyodide } = await import(new URL("pyodide.mjs", runtime));
 const py = await loadPyodide({ indexURL: fileURLToPath(runtime) });
-const snapshot = JSON.parse(await readFile(new URL("../src/public/spotify-normalizer/engine/snapshot.json", import.meta.url)));
+const snapshot = JSON.parse(await readFile(new URL("../src/public/spotify-rewrapped/engine/snapshot.json", import.meta.url)));
 py.FS.mkdir("/normalizer");
 py.FS.mkdir("/normalizer/spotify_normalizer");
 for (const [name, source] of Object.entries(snapshot.files)) py.FS.writeFile(`/normalizer/${name}`, source);

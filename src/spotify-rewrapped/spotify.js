@@ -1,3 +1,4 @@
+// Keep the registered Spotify OAuth callback stable across the public rebrand.
 const PUBLIC_CALLBACK = "https://appmogged.com/spotify-normalizer/callback";
 const clientId = import.meta.env?.VITE_SPOTIFY_CLIENT_ID || "950a307a1f8147b197df93d11dc49743";
 export const spotifyEnabled = import.meta.env?.VITE_SPOTIFY_PLAYLISTS === "true";

@@ -11,7 +11,7 @@ import tempfile
 
 VERSION = "314.0.8"  # Same Pyodide release series as Serigraphica.
 BASE = f"https://cdn.jsdelivr.net/pyodide/v{VERSION}/full/"
-OUT = Path(__file__).resolve().parents[1] / "src/public/spotify-normalizer/runtime"
+OUT = Path(__file__).resolve().parents[1] / "src/public/spotify-rewrapped/runtime"
 DEFAULT = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
 
 
